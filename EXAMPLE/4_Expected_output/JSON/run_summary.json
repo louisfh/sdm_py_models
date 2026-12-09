@@ -1,6 +1,6 @@
 {
-  "analysis": "Template",
-  "status": "template_no_model",
+  "analysis": "EXAMPLE",
+  "status": "example_no_model",
   "inputs": [
     "1_Input_from_chorus/Chorus_detection_history.csv",
     "2_Other_inputs/Example_other_input.csv"

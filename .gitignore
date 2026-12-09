@@ -31,8 +31,8 @@ __pycache__/
 Integrated/integrated_rn
 Integrated/*.hpp
 
-# Template example files are tracked
-!Template/1_Input_from_chorus/*
-!Template/2_Other_inputs/*
-!Template/3_Intermediate_outputs/*
-!Template/4_Expected_output/*
+# EXAMPLE files are tracked
+!EXAMPLE/1_Input_from_chorus/*
+!EXAMPLE/2_Other_inputs/*
+!EXAMPLE/3_Intermediate_outputs/*
+!EXAMPLE/4_Expected_output/*

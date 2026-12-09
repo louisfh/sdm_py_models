@@ -8,7 +8,7 @@ This repo contains SDM.py model code for running on chorus. Each different analy
   - `Integrated/Two_stage/`: regional eBird encounter rate as a covariate for a local acoustic model
   - `Integrated/Joint/`: eBird checklists and acoustics fitted together (needs the eBird checklists on the machine)
 - `BFI/`: Bird-Friendliness Index per site and area, from call density, conservation scores and functional groups
-- `Template/`: an example analysis that fits nothing and writes blank outputs, showing what each directory contains. Copy it to start a new analysis.
+- `EXAMPLE/`: an example analysis that fits nothing and writes blank outputs, showing what each directory contains. Copy it to start a new analysis.
 
 Everything above implements a section of the technical scope document (*Data flow: Chorus → Kitzes Lab analysis pipelines → Canopy*).
 
@@ -34,7 +34,7 @@ Inputs/ ──┬──► Call_density ──┬──► BFI
 | 5 | `Integrated/Joint/` | 3.3 Predicted occurrence maps | Chorus export, eBird checklists, covariate rasters | `Call_density/` | `CSV/site_predictions.csv`, `GEOTIFF/<species_slug>_joint_psi.tif` |
 | | not implemented | 3.4 Functional diversity | | | BFI computes a call-density-weighted version internally |
 
-`run.py all` runs these five in this order. `Template/` and `Extras/` are not part of the pipeline.
+`run.py all` runs these five in this order. `EXAMPLE/` and `Extras/` are not part of the pipeline.
 
 ## Inputs/
 
@@ -63,7 +63,7 @@ Inputs/                      shared inputs (see above)
   4_Expected_output/         written by the script: the results
 ```
 
-`Template/` is the exception: it is a complete example, with made-up inputs in its own `1_Input_from_chorus/` and `2_Other_inputs/` (laid out like `Inputs/`) and example outputs, all tracked in git. Copy it to start a new analysis.
+`EXAMPLE/` is the exception: it is a complete example, with made-up inputs in its own `1_Input_from_chorus/` and `2_Other_inputs/` (laid out like `Inputs/`) and example outputs, all tracked in git. Copy it to start a new analysis.
 
 Run analyses from the repository root with the runner, which finds every `01_SDM.py`:
 

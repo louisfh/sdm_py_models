@@ -1,4 +1,4 @@
-"""Template analysis: checks its inputs and writes blank outputs. Fits no model.
+"""Example analysis: checks its inputs and writes blank outputs. Fits no model.
 
 Copy this folder to start a new analysis. Inputs are shared by all analyses
 and live in the repository's Inputs/ folder; each analysis writes its own outputs:
@@ -6,11 +6,11 @@ and live in the repository's Inputs/ folder; each analysis writes its own output
     Inputs/2_Other_inputs/        other inputs (covariates, reference tables, ...)
     <Analysis>/3_Intermediate_outputs/   written by this script, for checking
     <Analysis>/4_Expected_output/        written by this script, the results
-The template keeps made-up example inputs in its own 1_Input_from_chorus/ and
+The example keeps made-up example inputs in its own 1_Input_from_chorus/ and
 2_Other_inputs/ folders instead of reading Inputs/.
 
 Run from the repository root:
-    .venv/bin/python Template/01_SDM.py
+    .venv/bin/python run.py EXAMPLE
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def main() -> None:
     check_columns(CHORUS_FILE, CHORUS_COLUMNS)
     check_columns(OTHER_INPUT_FILE, OTHER_INPUT_COLUMNS)
 
-    # 3. Process inputs and fit the model: nothing here in the template
+    # 3. Process inputs and fit the model: nothing here in the example
 
     # 4. Write outputs: blank, with the structure a real analysis would fill in
     write_header_only(INTERMEDIATE_FILE, INTERMEDIATE_COLUMNS)
@@ -71,7 +71,7 @@ def main() -> None:
     SUMMARY_FILE.parent.mkdir(parents=True, exist_ok=True)
     SUMMARY_FILE.write_text(json.dumps({
         "analysis": PROJECT_DIR.name,
-        "status": "template_no_model",
+        "status": "example_no_model",
         "inputs": [str(path.relative_to(PROJECT_DIR)) for path in [CHORUS_FILE, OTHER_INPUT_FILE]],
         "outputs": [str(path.relative_to(PROJECT_DIR)) for path in [INTERMEDIATE_FILE, RESULTS_FILE]],
     }, indent=2) + "\n")

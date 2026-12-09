@@ -27,7 +27,7 @@ SCRIPT = "01_SDM.py"
 SKIP = {".venv", ".git", "__pycache__"}
 
 # In-scope analyses in dependency order, run by `run.py all`. Call_density comes
-# first because BFI and both Integrated analyses read its output. Template and
+# first because BFI and both Integrated analyses read its output. EXAMPLE and
 # Extras/ are not part of the pipeline. Keep this in step with the pipeline
 # table in README.md.
 PIPELINE = ["Call_density", "Occurrence", "BFI", "Integrated/Two_stage", "Integrated/Joint"]

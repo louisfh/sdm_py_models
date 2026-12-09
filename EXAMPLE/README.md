@@ -1,10 +1,10 @@
-# Template
+# EXAMPLE
 
 An example analysis folder. `01_SDM.py` fits no model: it checks that its inputs exist and have the right columns, then writes blank outputs. Copy the folder to start a new analysis.
 
-Run from the repository root: `.venv/bin/python run.py Template` (or `.venv/bin/python Template/01_SDM.py`)
+Run from the repository root: `.venv/bin/python run.py EXAMPLE` (or `.venv/bin/python EXAMPLE/01_SDM.py`)
 
-A real analysis reads its inputs from the shared `Inputs/` folder at the repository root and writes only to its own folder. The template instead keeps made-up inputs in its own `1_Input_from_chorus/` and `2_Other_inputs/` folders, laid out the same way as `Inputs/`. All its files are tracked in git so the example is complete; a real analysis stores only its code and README, and only has the output folders it uses.
+A real analysis reads its inputs from the shared `Inputs/` folder at the repository root and writes only to its own folder. The example instead keeps made-up inputs in its own `1_Input_from_chorus/` and `2_Other_inputs/` folders, laid out the same way as `Inputs/`. All its files are tracked in git so the example is complete; a real analysis stores only its code and README, and only has the output folders it uses.
 
 ## Directories
 
@@ -20,5 +20,5 @@ A real analysis reads its inputs from the shared `Inputs/` folder at the reposit
 Every analysis script (`01_SDM.py`) follows the same steps:
 1. Define input and output paths: inputs in the repository's `Inputs/` folder, outputs in the script's own folder.
 2. Check the inputs, and stop with a clear message if a file or column is missing.
-3. Process the inputs and fit the model. This step is empty in the template.
+3. Process the inputs and fit the model. This step is empty in the example.
 4. Write the outputs.
