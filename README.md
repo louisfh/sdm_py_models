@@ -12,8 +12,8 @@ This repo contains SDM.py model code for running on chorus. Each different analy
 
 Everything above implements a section of the technical scope document (*Data flow: Chorus → Kitzes Lab analysis pipelines → Canopy*).
 
-- `Extras/`: analyses that are **not** in the technical scope, such as the occupancy and beta-binomial models, and the `Point-level` and `Richness` placeholders. They are not part of the Canopy integration. `Extras/README.md` lists them and the rules for the folder. Nothing outside `Extras/` depends on it.
-
+- `Extras/`: These are analysis that are **not** in the technical scope but I implemented because I thought it was worthwhile to have them. This includes occupancy and beta-binomial models. `Extras/README.md` lists them and gives some specific details. You can ignore this directory if we do not end up implementing any of these models.
+- 
 ## Directory structure
 
 Each analysis directory has the same layout. Data folders are not tracked in git, except `Occurrence/2_Other_inputs/Raster_covariates` and the example files in `Template/`.
