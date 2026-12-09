@@ -1,8 +1,8 @@
 # API: what the analyses read and write
 
-This is the contract between the analyses and whatever runs them (Chorus, Canopy, or a person). Each analysis checks its inputs against it and stops with a message naming the problem when they don't match. The outputs listed under **Main outputs** keep these names, columns and layouts; changing them is a breaking change and must be recorded in this file. Files listed as diagnostics may gain columns.
+This document is intended to be an outline of the expected API. Currently each analysis checks its inputs against it and stops with a message if they don't match. 
 
-`Example_inputs/` holds a complete made-up input set in this format; `run.py all --example` runs the whole pipeline on it.
+`Example_inputs/` holds a made-up input set in this format; `run.py all --example` runs the pipeline on it.
 
 ## Conventions
 
@@ -22,8 +22,8 @@ This is the contract between the analyses and whatever runs them (Chorus, Canopy
 ```
 Inputs/
   1_Input_from_chorus/
-    Chorus_detection_history.csv          standard Chorus export
-    Unlabelled_scores/*.csv               score of every window (NOT exported by Chorus yet)
+    Chorus_detection_history.csv          standard Chorus export as it currently is
+    Unlabelled_scores/*.csv               score of every clip (NOT currently exported by Chorus)
   2_Other_inputs/
     Raster_covariates/*.tif               environmental covariates
     species.csv                           conservation score and functional group per species
@@ -43,7 +43,7 @@ Inputs/
 
 ### `1_Input_from_chorus/Chorus_detection_history.csv`: standard Chorus export
 
-One row per classifier detection window, reviewed or not. I used the current format. Feel free to change it (for example there is already a feature request from Jorge I believe to have the labeling strategy clearly included). Please do not consider this a restriction, so long as the same information is still available in any new format; the columns below marked as read by an analysis are what the scripts need.
+I used the current format. Feel free to change it (for example there is already a feature request from Jorge I believe to have the labeling strategy clearly included). Please do not consider this a restriction, so long as the same information is still available in any new format.
 
 ```csv
 scientific_name,common_name,model_class,location_name,latitude,longitude,filename,recording_datetime,detection_start_seconds,detection_end_seconds,detection_method,model_name,model_version,score,review_status,reviewer,license
@@ -67,14 +67,14 @@ Leptotila verreauxi,White-tipped Dove,Leptotila verreauxi,Point_2,9.9339,-75.133
 
 How the review labels are used:
 - Call_density: `confirmed` = 1 and `rejected` = 0 fit the score calibration; `uncertain` and `unreviewed` windows are calibrated from their score.
-- Occurrence: a point is a detection for a species if any of its windows is `confirmed`; `rejected` and `uncertain` count as non-detections; `unreviewed` is missing. A point with no reviewed window for a species is not used for that species.
+- Occurrence: a point is for a species if any of its windows is `confirmed`; `rejected` and `uncertain` count as non-detections; `unreviewed` is missing. A point with no reviewed window for a species is not used for that species.
 
 ### `1_Input_from_chorus/Unlabelled_scores/*.csv`: NOT exported by Chorus (assumed format)
 
-Call density (technical scope, Section 3.2) needs the classifier score of **every** window, not only the windows of the labeled clips. **Chorus doesn't export these yet.** I've just assumed a format below for them: the Chorus export's own columns, so an "export all windows" option in Chorus would produce it directly.
+Call density (technical scope, Section 3.2) needs the classifier score of **all** clips, not only the labeled clips. **Chorus doesn't export these yet.** I've just assumed a format below for them: the Chorus export's own columns, so an "export all windows" option in Chorus would produce it directly.
 
 - One CSV per species (any file name ending in `.csv`; the example uses `<species_slug>.csv`)
-- One row for every window of every recording, with none left out, including the windows that are also in `Chorus_detection_history.csv`. The number of windows at a point is the number of rows for that point.
+- One row for every window of every recording, with none left out, including the windows that are also in `Chorus_detection_history.csv`. The number of clips at a point is the number of rows for that point.
 - The same window grid as the Chorus export: windows are matched on `filename` and `detection_start_seconds`, so the start times must be equal exactly and the window length must be the same.
 
 | Column | Content |
@@ -120,7 +120,7 @@ Regional eBird encounter rate per species, produced outside this repository (sta
 
 ### `2_Other_inputs/eBird/checklists.parquet`, `observations.parquet`
 
-Complete, effort-filtered eBird checklists, already on the machine (eBird data cannot be redistributed, so each user requests their own).
+Complete, effort-filtered eBird checklists (you might need your own eBird licence for this if you're intending to host it on your machine?)
 
 | File | One row per | Columns |
 |---|---|---|
@@ -187,7 +187,3 @@ Also: `CSV/covariate_scaling.csv`.
 As Two_stage, with a `fit` column (`joint`, `ebird_only`, `acoustic_only`) in every table, no `encounter_rate` column, and maps named `GEOTIFF/<species_slug>_<fit>_psi.tif` and `<species_slug>_<fit>_lambda.tif`. The `ebird_only` fit has no `psi` map, because its `lambda` is relative.
 
 Also: `CSV/covariate_scaling.csv`, `CSV/effort_scaling.csv`.
-
-## Changes
-
-- 2026-12-09: first version. Points are identified by `location_name` alone (no project prefix); unlabelled scores use the Chorus export's columns; point coordinates added to the call density, BFI and site prediction tables; species file names use `species_slug`; Occurrence writes `species_richness.tif`.
