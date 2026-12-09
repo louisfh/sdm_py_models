@@ -2,7 +2,7 @@
 
 An example analysis folder. `01_SDM.py` fits no model: it checks that its inputs exist and have the right columns, then writes blank outputs. Copy the folder to start a new analysis.
 
-Run from the repository root: `.venv/bin/python Template/01_SDM.py`
+Run from the repository root: `.venv/bin/python run.py Template` (or `.venv/bin/python Template/01_SDM.py`)
 
 Unlike the other analysis folders, the files here are tracked in git so the example is complete.
 
@@ -17,7 +17,7 @@ Unlike the other analysis folders, the files here are tracked in git so the exam
 
 ## Script outline
 
-Every analysis script (`01_<name>.py`) follows the same steps:
+Every analysis script (`01_SDM.py`) follows the same steps:
 1. Define input and output paths, relative to the script's own folder.
 2. Check the inputs, and stop with a clear message if a file or column is missing.
 3. Process the inputs and fit the model. This step is empty in the template.

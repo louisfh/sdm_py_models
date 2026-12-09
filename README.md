@@ -6,7 +6,9 @@ Each top-level directory is one type of analysis:
 
 - `Occurrence/`: occupancy, logistic regression and beta-binomial regression models per species, projected over raster covariates
 - `Call_density/`: call density per species and point from classifier scores and review labels
-- `Integrated/`: eBird + acoustics Royle-Nichols model in Stan: a two-stage pipeline (regional eBird encounter rate as a covariate for a local acoustic model) and a joint model (needs the eBird checklists on the machine)
+- `Integrated/`: eBird + acoustics Royle-Nichols model in Stan, shared by two analyses:
+  - `Integrated/Two_stage/`: regional eBird encounter rate as a covariate for a local acoustic model
+  - `Integrated/Joint/`: eBird checklists and acoustics fitted together (needs the eBird checklists on the machine)
 - `BFI/`: Bird-Friendliness Index per site and area, from call density, conservation scores and functional groups
 - `Point-level/`: no code yet
 - `Richness/`: no code yet
@@ -16,11 +18,20 @@ Each top-level directory is one type of analysis:
 
 Each analysis directory has the same layout. Data folders are not tracked in git, except `Occurrence/2_Other_inputs/Raster_covariates` and the example files in `Template/`.
 
-Each directory has one main script, `01_<name>.py`, run from the repository root: `01_SDM.py` in `Occurrence/`, `Call_density/` and `Template/`, `01_BFI.py` in `BFI/`, and `01_two_stage.py` in `Integrated/` (which also has `02_joint.py`).
+Each analysis directory has exactly one main script, `01_SDM.py` (whatever the analysis is). Run it from the repository root with the runner, which finds every `01_SDM.py`:
+
+```bash
+.venv/bin/python run.py --list                     # analysis folders
+.venv/bin/python run.py Occurrence
+.venv/bin/python run.py Call_density BFI           # in order; stops at the first failure
+.venv/bin/python run.py Integrated/Joint -- --species "Ortalis columbiana"   # after -- : passed to the script
+```
+
+A unique last folder name also works (`run.py Joint`). Running a script directly (`.venv/bin/python Occurrence/01_SDM.py`) does the same.
 
 ```
 <Analysis>/
-  01_<name>.py              the analysis script
+  01_SDM.py                 the analysis script (the only one run.py looks for)
   README.md
   1_Input_from_chorus/      files exported from Chorus
   2_Other_inputs/           other inputs (e.g. Raster_covariates/*.tif for Occurrence)
@@ -76,5 +87,5 @@ Covariates for the Occurrence models. Every `.tif` in this folder is used as one
 ```bash
 uv venv .venv --python 3.12
 uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python Occurrence/01_SDM.py
+.venv/bin/python run.py Occurrence
 ```

@@ -11,7 +11,7 @@ For each site and deployment, with call density `d_i`, conservation score `c_i` 
 
 Uncertainty comes from 1,000 beta-distributed draws of each call density, using its posterior mean and SD.
 
-Run from the repository root: `.venv/bin/python BFI/01_BFI.py`
+Run from the repository root: `.venv/bin/python run.py BFI` (or `.venv/bin/python BFI/01_SDM.py`)
 
 ## Inputs
 - `../Call_density/4_Expected_output/CSV/call_density_by_point.csv`: columns `species`, `point`, `call_density_mean`, `call_density_sd`, and optionally `deployment` (default `all`)

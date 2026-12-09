@@ -17,12 +17,13 @@ ER_FLOOR (the stage 1 calibration returns exact zeros over most of the map). Sta
 treated as known (no uncertainty).
 
 Run from the repository root:
-    .venv/bin/python Integrated/01_two_stage.py
+    .venv/bin/python Integrated/Two_stage/01_SDM.py
 """
 
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import cmdstanpy
@@ -30,7 +31,8 @@ import numpy as np
 import pandas as pd
 from cmdstanpy import CmdStanModel
 
-import common as c
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # Integrated/: common.py, integrated_rn.stan
+import common as c  # noqa: E402
 
 cmdstanpy.disable_logging()
 
@@ -39,8 +41,11 @@ ER_BAND = "er_max"          # stage 1 band; e.g. er_week_43 to match an Oct-Nov 
 ER_FLOOR = 0.001            # encounter rates below this (incl. exact 0) are set to it
 BUFFER_KM = 25.0            # prediction extent around the sites when there are no local covariates
 
-ENCOUNTER_RATE_DIR = c.PROJECT_DIR / "2_Other_inputs" / "Encounter_rate"
-OUTPUT_DIR = c.PROJECT_DIR / "4_Expected_output" / "TwoStage"
+PROJECT_DIR = Path(__file__).resolve().parent
+CHORUS_FILE = PROJECT_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
+LOCAL_COVARIATE_DIR = PROJECT_DIR / "2_Other_inputs" / "Raster_covariates"
+ENCOUNTER_RATE_DIR = PROJECT_DIR / "2_Other_inputs" / "Encounter_rate"
+OUTPUT_DIR = PROJECT_DIR / "4_Expected_output"
 
 
 def cloglog_floored(er: np.ndarray, floor: float = ER_FLOOR) -> tuple[np.ndarray, float]:
@@ -52,9 +57,9 @@ def cloglog_floored(er: np.ndarray, floor: float = ER_FLOOR) -> tuple[np.ndarray
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--call-density", type=Path, default=c.CALL_DENSITY_FILE)
-    parser.add_argument("--chorus", type=Path, default=c.CHORUS_FILE, help="for site coordinates")
+    parser.add_argument("--chorus", type=Path, default=CHORUS_FILE, help="for site coordinates")
     parser.add_argument("--encounter-rate-dir", type=Path, default=ENCOUNTER_RATE_DIR)
-    parser.add_argument("--local-covariate-dir", type=Path, default=c.LOCAL_COVARIATE_DIR,
+    parser.add_argument("--local-covariate-dir", type=Path, default=LOCAL_COVARIATE_DIR,
                         help="single-band .tif files; missing or empty = regional predictor only")
     parser.add_argument("--output", type=Path, default=OUTPUT_DIR)
     parser.add_argument("--er-band", default=ER_BAND)

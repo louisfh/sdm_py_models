@@ -21,7 +21,7 @@ Uncertainty: call density per species and site is drawn from a beta distribution
 the posterior mean and SD from Call_density, and the BFI is computed per draw.
 
 Run from the repository root:
-    .venv/bin/python BFI/01_BFI.py
+    .venv/bin/python BFI/01_SDM.py
 """
 
 from __future__ import annotations

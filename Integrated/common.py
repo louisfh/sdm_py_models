@@ -1,4 +1,4 @@
-"""Settings and helpers shared by 01_two_stage.py and 02_joint.py."""
+"""Settings and helpers shared by Two_stage/01_SDM.py and Joint/01_SDM.py."""
 
 from __future__ import annotations
 
@@ -23,11 +23,9 @@ MAP_DRAWS = 500             # posterior draws used for the maps
 RHAT_THRESHOLD, ESS_THRESHOLD = 1.01, 400
 LAYERS = ["mean", "sd", "lower_95", "upper_95"]
 
-PROJECT_DIR = Path(__file__).resolve().parent
-STAN_FILE = PROJECT_DIR / "integrated_rn.stan"
-CALL_DENSITY_FILE = PROJECT_DIR.parent / "Call_density" / "4_Expected_output" / "CSV" / "call_density_by_point.csv"
-CHORUS_FILE = PROJECT_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
-LOCAL_COVARIATE_DIR = PROJECT_DIR / "2_Other_inputs" / "Raster_covariates"
+INTEGRATED_DIR = Path(__file__).resolve().parent
+STAN_FILE = INTEGRATED_DIR / "integrated_rn.stan"
+CALL_DENSITY_FILE = INTEGRATED_DIR.parent / "Call_density" / "4_Expected_output" / "CSV" / "call_density_by_point.csv"
 
 
 def fail(message: str) -> None:

@@ -16,12 +16,13 @@ By default each species is fitted three times, to show what each data stream add
 joint, eBird only (lambda relative: beta0 fixed at 0) and acoustics only.
 
 Run from the repository root:
-    .venv/bin/python Integrated/02_joint.py
+    .venv/bin/python Integrated/Joint/01_SDM.py
 """
 
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import cmdstanpy
@@ -29,7 +30,8 @@ import numpy as np
 import pandas as pd
 from cmdstanpy import CmdStanModel
 
-import common as c
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # Integrated/: common.py, integrated_rn.stan
+import common as c  # noqa: E402
 
 cmdstanpy.disable_logging()
 
@@ -43,8 +45,11 @@ FITS = {                    # name: (use_ebird, use_acoustic)
     "acoustic_only": (0, 1),
 }
 
-EBIRD_DIR = c.PROJECT_DIR / "2_Other_inputs" / "eBird"
-OUTPUT_DIR = c.PROJECT_DIR / "4_Expected_output" / "Joint"
+PROJECT_DIR = Path(__file__).resolve().parent
+CHORUS_FILE = PROJECT_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
+LOCAL_COVARIATE_DIR = PROJECT_DIR / "2_Other_inputs" / "Raster_covariates"
+EBIRD_DIR = PROJECT_DIR / "2_Other_inputs" / "eBird"
+OUTPUT_DIR = PROJECT_DIR / "4_Expected_output"
 
 CHECKLIST_COLUMNS = ["checklist_id", "latitude", "longitude", "year", "day_of_year", "hours_of_day",
                      "duration_hrs", "effort_distance_km", "number_observers"]
@@ -108,10 +113,10 @@ def standardise(values: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--call-density", type=Path, default=c.CALL_DENSITY_FILE)
-    parser.add_argument("--chorus", type=Path, default=c.CHORUS_FILE,
+    parser.add_argument("--chorus", type=Path, default=CHORUS_FILE,
                         help="for site coordinates and recording dates")
     parser.add_argument("--ebird-dir", type=Path, default=EBIRD_DIR)
-    parser.add_argument("--local-covariate-dir", type=Path, default=c.LOCAL_COVARIATE_DIR)
+    parser.add_argument("--local-covariate-dir", type=Path, default=LOCAL_COVARIATE_DIR)
     parser.add_argument("--output", type=Path, default=OUTPUT_DIR)
     parser.add_argument("--fits", nargs="*", default=list(FITS), choices=list(FITS))
     parser.add_argument("--species", nargs="*", default=None)
