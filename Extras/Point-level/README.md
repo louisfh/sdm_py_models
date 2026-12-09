@@ -1,4 +1,6 @@
-# Point-level
+# Extras / Point-level
+
+Not in the technical scope (see `../README.md`).
 
 No code yet.
 

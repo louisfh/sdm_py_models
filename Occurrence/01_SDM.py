@@ -1,20 +1,16 @@
-"""Fit two Bayesian models per species and export site/raster predictions.
+"""Modelled species occurrence (technical scope, Section 3.1): logistic regression.
 
-- Occupancy: single-season occupancy model, constant detection,
-  occupancy ~ raster covariates. Latent occupancy is marginalised out.
-- Logistic: Bernoulli logistic regression on naive occupancy, one row per
-  site: y_i = 1 if the species was detected on any visit, else 0.
-- Beta-binomial: number of visits with a detection per site,
-  k_i ~ BetaBinomial(n_i, mu_i, phi), logit(mu_i) = X_i beta.
+Per species, a Bayesian logistic regression on naive occupancy, one row per
+site: y_i = 1 if the species was detected on any visit, else 0;
+y_i ~ Bernoulli(p_i), logit(p_i) = alpha + X_i beta, with logistic(0, 1)
+priors on the intercept and every coefficient (PyMC). The model is also
+projected over every raster cell with complete covariates.
 
-Both models are projected over every raster cell with complete covariates.
-
-All models are written in PyMC with logistic(0, 1) priors on every intercept
-and coefficient. The beta-binomial precision phi has an Exponential prior with
-mean PHI_PRIOR_MEAN.
+The occupancy and beta-binomial models that used to sit alongside it are not
+in the technical scope; they are in Extras/Occurrence_models/.
 
 Run from the repository root:
-    .venv/bin/python Occurrence/01_SDM.py
+    .venv/bin/python run.py Occurrence
 """
 
 from __future__ import annotations
@@ -48,17 +44,12 @@ import arviz as az
 import numpy as np
 import pandas as pd
 import pymc as pm
-import pytensor.tensor as pt
 import rasterio
 from rasterio.warp import Resampling, reproject, transform as transform_points
 from scipy import stats
 
 logging.getLogger("pymc").setLevel(logging.ERROR)
 
-
-def log_sigmoid(x):
-    """log(inverse_logit(x)), numerically stable."""
-    return -pt.softplus(-x)
 
 # MCMC settings
 MCMC_CHAINS = 4
@@ -81,7 +72,6 @@ BFMI_THRESHOLD = 0.3
 PRIOR_MEAN = 0.0
 PRIOR_SCALE = 1.0
 PRIOR_SD = PRIOR_SCALE * np.pi / np.sqrt(3)
-PHI_PRIOR_MEAN = 10.0
 OVERLAP_THRESHOLD = 0.35
 
 # Posterior predictive check: share of replicated data sets with a statistic at
@@ -100,14 +90,12 @@ DETECTIONS_FILE = INTERMEDIATE_DIR / "Processed_detection_history.csv"
 CHORUS_FILE = CHORUS_INPUT_DIR / "Chorus_detection_history.csv"
 ARU_COORDINATES_FILE = INTERMEDIATE_DIR / "ARU_coordinates.csv"
 
-# Outputs: shared covariate products, then one folder per model with the same
-# CSV / GEOTIFF / NETCDF / JSON layout.
+# Outputs: shared covariate products, then the model folder with
+# CSV / GEOTIFF / NETCDF / JSON subfolders.
 OUTPUT_DIR = PROJECT_DIR / "4_Expected_output"
 COVARIATE_OUTPUT_DIR = OUTPUT_DIR / "Covariates"
 MODEL_OUTPUT_DIRS = {
-    "occupancy": OUTPUT_DIR / "Occupancy",
     "logistic": OUTPUT_DIR / "Logistic",
-    "beta_binomial": OUTPUT_DIR / "BetaBinomial",
 }
 MODEL_SUBDIRS = ["CSV", "GEOTIFF", "NETCDF", "JSON"]
 
@@ -133,36 +121,6 @@ def naive_occupancy(response: np.ndarray) -> dict:
     }
 
 
-def occupancy_model(response: np.ndarray, covariates: np.ndarray) -> pm.Model:
-    """z_i ~ Bernoulli(psi_i), y_ij ~ Bernoulli(z_i * p), logit(psi_i) = X_i beta.
-
-    z_i is marginalised: sites with a detection contribute
-    log(psi) + k log(p) + (n - k) log(1 - p); sites without one contribute
-    log(psi (1 - p)^n + 1 - psi).
-    """
-    observed_visits = (~np.isnan(response)).sum(axis=1)
-    detections = np.nansum(response, axis=1)
-    keep = observed_visits > 0
-    n, k, X = observed_visits[keep], detections[keep], covariates[keep]
-    detected = k > 0
-    with pm.Model() as model:
-        state_intercept = pm.Logistic("state_intercept", mu=0, s=1)
-        state_beta = pm.Logistic("state_beta", mu=0, s=1, shape=X.shape[1])
-        detection_intercept = pm.Logistic("detection_intercept", mu=0, s=1)
-        logit_psi = state_intercept + pm.math.dot(X, state_beta)
-        log_psi = log_sigmoid(logit_psi)
-        log_not_psi = log_sigmoid(-logit_psi)
-        log_p = log_sigmoid(detection_intercept)
-        log_not_p = log_sigmoid(-detection_intercept)
-        site_loglik = pt.switch(
-            detected,
-            log_psi + k * log_p + (n - k) * log_not_p,
-            pt.logaddexp(log_psi + n * log_not_p, log_not_psi),
-        )
-        pm.Potential("likelihood", site_loglik.sum())
-    return model
-
-
 def logistic_model(response: np.ndarray, covariates: np.ndarray) -> pm.Model:
     """y_i ~ Bernoulli(p_i), logit(p_i) = alpha + X_i beta, one row per site.
 
@@ -176,27 +134,6 @@ def logistic_model(response: np.ndarray, covariates: np.ndarray) -> pm.Model:
         intercept = pm.Logistic("intercept", mu=0, s=1)
         beta = pm.Logistic("beta", mu=0, s=1, shape=X.shape[1])
         pm.Bernoulli("y", logit_p=intercept + pm.math.dot(X, beta), observed=y)
-    return model
-
-
-def beta_binomial_model(response: np.ndarray, covariates: np.ndarray) -> pm.Model:
-    """k_i ~ BetaBinomial(n_i, mu_i * phi, (1 - mu_i) * phi), logit(mu_i) = alpha + X_i beta.
-
-    k_i = visits with a detection, n_i = observed visits, one row per site.
-    mu_i is the expected proportion of visits with a detection; phi is the
-    precision (variance of the proportion = mu (1 - mu) / (1 + phi)). Sites
-    with no observed visits are left out.
-    """
-    n = (~np.isnan(response)).sum(axis=1)
-    k = np.nansum(response == 1, axis=1)
-    surveyed = n > 0
-    n, k, X = n[surveyed], k[surveyed], covariates[surveyed]
-    with pm.Model() as model:
-        intercept = pm.Logistic("intercept", mu=0, s=1)
-        beta = pm.Logistic("beta", mu=0, s=1, shape=X.shape[1])
-        phi = pm.Exponential("phi", lam=1.0 / PHI_PRIOR_MEAN)
-        mu = pm.math.invlogit(intercept + pm.math.dot(X, beta))
-        pm.BetaBinomial("k", n=n, alpha=mu * phi, beta=(1.0 - mu) * phi, observed=k)
     return model
 
 
@@ -223,7 +160,6 @@ def posterior_array(idata, name: str) -> np.ndarray:
 
 
 COEFFICIENT_PRIOR = stats.logistic(PRIOR_MEAN, PRIOR_SCALE)
-PHI_PRIOR = stats.expon(scale=PHI_PRIOR_MEAN)
 
 
 def prior_posterior_overlap(draws: np.ndarray, prior_distribution=COEFFICIENT_PRIOR) -> float:
@@ -306,39 +242,17 @@ def mcmc_diagnostics(idata, parameters: pd.DataFrame) -> dict:
     return diagnostics
 
 
-def posterior_predictive_check(response: np.ndarray, site_draws: np.ndarray,
-                               detection_draws: np.ndarray | None, seed: int,
-                               phi_draws: np.ndarray | None = None) -> dict:
-    """Compare observed detection totals with data replicated from the posterior.
+def posterior_predictive_check(response: np.ndarray, site_draws: np.ndarray, seed: int) -> dict:
+    """Compare the observed number of sites with a detection with data replicated from the posterior.
 
-    site_draws: sites x draws of psi (occupancy) or p (logistic).
-    detection_draws: per-draw detection probability for the occupancy model, None for logistic.
-    phi_draws: per-draw precision for the beta-binomial model (site_draws = mu).
-    Occupancy and beta-binomial: total detections and sites with a detection.
-    Logistic (site-level naive occupancy): sites with a detection, over surveyed sites.
+    site_draws: sites x draws of p (naive occupancy probability).
     """
     rng = np.random.default_rng(seed)
     observed_visits = (~np.isnan(response)).sum(axis=1)
     detected_sites = int((np.nansum(response == 1, axis=1) > 0).sum())
-    if phi_draws is not None:
-        mu = np.clip(site_draws, 1e-9, 1 - 1e-9)
-        proportion = rng.beta(mu * phi_draws[None, :], (1.0 - mu) * phi_draws[None, :])
-        replicated = rng.binomial(observed_visits[:, None], proportion)
-        statistics = [
-            ("total_detections", np.nansum(response == 1), replicated.sum(axis=0)),
-            ("sites_with_detections", detected_sites, (replicated > 0).sum(axis=0)),
-        ]
-    elif detection_draws is None:
-        surveyed = observed_visits > 0
-        replicated = rng.random(site_draws[surveyed].shape) < site_draws[surveyed]
-        statistics = [("sites_with_detections", detected_sites, replicated.sum(axis=0))]
-    else:
-        occupied = rng.random(site_draws.shape) < site_draws
-        replicated = rng.binomial(observed_visits[:, None], occupied * detection_draws[None, :])
-        statistics = [
-            ("total_detections", np.nansum(response == 1), replicated.sum(axis=0)),
-            ("sites_with_detections", detected_sites, (replicated > 0).sum(axis=0)),
-        ]
+    surveyed = observed_visits > 0
+    replicated = rng.random(site_draws[surveyed].shape) < site_draws[surveyed]
+    statistics = [("sites_with_detections", detected_sites, replicated.sum(axis=0))]
     checks = {}
     for statistic, observed, replicate in statistics:
         p_value = float((replicate >= observed).mean())
@@ -368,16 +282,6 @@ def probability_draws(covariates: np.ndarray, coefficient_draws: np.ndarray) -> 
     """coefficient_draws: draws x (1 + covariates), intercept first."""
     design = np.column_stack([np.ones(len(covariates)), covariates])
     return 1.0 / (1.0 + np.exp(-(design @ coefficient_draws.T)))
-
-
-def conditional_occupancy_draws(response: np.ndarray, occupancy: np.ndarray, detection: np.ndarray) -> np.ndarray:
-    """Occupancy given the detection history, per draw. occupancy: sites x draws."""
-    observed_visits = (~np.isnan(response)).sum(axis=1)
-    detected = np.nansum(response == 1, axis=1) > 0
-    missed = (1.0 - detection[None, :]) ** observed_visits[:, None]
-    conditioned = occupancy * missed / (occupancy * missed + 1.0 - occupancy)
-    conditioned[detected, :] = 1.0
-    return conditioned
 
 
 def write_layers(profile: dict, shape: tuple, cell_index: np.ndarray, summaries: pd.DataFrame, path: Path) -> None:
@@ -642,16 +546,9 @@ def main() -> None:
         "layer_description": "posterior mean, posterior SD and 95% credible interval",
     }
 
-    # 12. Fit both models per species and export species-specific results
+    # 12. Fit the model per species and export species-specific results
     model_terms = ["(Intercept)"] + covariate_names
     model_definitions = {
-        "occupancy": {
-            "formula": "~ 1 ~ " + " + ".join(covariate_names),
-            "description": "Single-season occupancy model: z_i ~ Bernoulli(psi_i), y_ij ~ Bernoulli(z_i * p); "
-                           "logit(psi_i) = X_i * beta_state; constant detection p. z_i is marginalised out.",
-            "prediction": "psi: unconditional occupancy probability",
-            "file_suffix": "psi",
-        },
         "logistic": {
             "formula": "y_i ~ Bernoulli(p_i); logit(p_i) = " + " + ".join(model_terms),
             "description": "Logistic regression on naive occupancy, one row per surveyed site: y_i = 1 if the "
@@ -660,18 +557,8 @@ def main() -> None:
             "prediction": "p: probability of naive occupancy, logit(p) = X * beta",
             "file_suffix": "p",
         },
-        "beta_binomial": {
-            "formula": "k_i ~ BetaBinomial(n_i, mu_i * phi, (1 - mu_i) * phi); logit(mu_i) = " + " + ".join(model_terms),
-            "description": "Beta-binomial regression, one row per surveyed site: k_i = visits with a detection, "
-                           "n_i = observed visits. mu_i = expected proportion of visits with a detection; "
-                           "phi = precision, Var(k_i / n_i) = mu_i (1 - mu_i) (n_i + phi) / (n_i (1 + phi)). "
-                           "Sites with no observed visits are left out.",
-            "prediction": "mu: expected proportion of visits with a detection, logit(mu) = X * beta",
-            "file_suffix": "mu",
-        },
     }
-    priors = (f"logistic(0, 1) on every intercept and coefficient; beta-binomial phi ~ "
-              f"Exponential(mean {PHI_PRIOR_MEAN:g})")
+    priors = "logistic(0, 1) on the intercept and every coefficient"
     status_columns = ["detection_records", "observed_site_visits", "positive_detections", "missing_site_visits"]
     model_status = {
         name: pd.DataFrame({
@@ -680,7 +567,7 @@ def main() -> None:
             "divergent_transitions": pd.NA, "max_treedepth_hits": pd.NA, "min_bfmi": np.nan,
             "min_posterior_contraction": np.nan, "max_prior_posterior_overlap": np.nan,
             "terms_overlap_above_threshold": "",
-            "ppc_total_detections_p": np.nan, "ppc_sites_with_detections_p": np.nan,
+            "ppc_sites_with_detections_p": np.nan,
         }) for name in model_definitions
     }
     site_tables = {name: [] for name in model_definitions}
@@ -753,58 +640,18 @@ def main() -> None:
             if counts["positive_detections"] == 0:
                 summary["status"] = "skipped_no_detections"
             else:
-                build = {"occupancy": occupancy_model, "logistic": logistic_model,
-                         "beta_binomial": beta_binomial_model}[model_name]
-                idata, fit_warnings, error = sample(build(response, project_covariates))
+                idata, fit_warnings, error = sample(logistic_model(response, project_covariates))
                 if idata is None:
                     summary["fit_error"] = error
                     summary["status"] = f"failed: {error}"
                 else:
-                    if model_name == "occupancy":
-                        state = np.concatenate([posterior_array(idata, "state_intercept")[..., None],
-                                                posterior_array(idata, "state_beta")], axis=-1)
-                        detection = posterior_array(idata, "detection_intercept")
-                        parameters = pd.concat([
-                            parameter_table({term: state[..., k] for k, term in enumerate(model_terms)},
-                                            model_terms, "state"),
-                            parameter_table({"(Intercept)": detection}, ["(Intercept)"], "detection"),
-                        ], ignore_index=True)
-                        coefficient_draws = state.reshape(-1, state.shape[-1])
-                        detection_draws = 1.0 / (1.0 + np.exp(-detection.reshape(-1)))
-                        site_draws = probability_draws(project_covariates, coefficient_draws)
-                        site_predictions = pd.concat([
-                            summarise_draws(site_draws, "occupancy"),
-                            pd.DataFrame({
-                                "detection_probability_mean": detection_draws.mean(),
-                                "detection_probability_lower_95": np.quantile(detection_draws, 0.025),
-                                "detection_probability_upper_95": np.quantile(detection_draws, 0.975),
-                            }, index=range(len(project_sites))),
-                            summarise_draws(conditional_occupancy_draws(response, site_draws, detection_draws),
-                                            "conditional_occupancy"),
-                        ], axis=1)
-                    else:
-                        coefficients = np.concatenate([posterior_array(idata, "intercept")[..., None],
-                                                       posterior_array(idata, "beta")], axis=-1)
-                        submodel = "naive_occupancy" if model_name == "logistic" else "proportion_detected"
-                        parameters = parameter_table({term: coefficients[..., k] for k, term in enumerate(model_terms)},
-                                                     model_terms, submodel)
-                        coefficient_draws = coefficients.reshape(-1, coefficients.shape[-1])
-                        site_draws = probability_draws(project_covariates, coefficient_draws)
-                        detection_draws = None
-                        if model_name == "logistic":
-                            site_predictions = summarise_draws(site_draws, "naive_occupancy_probability")
-                        else:
-                            phi = posterior_array(idata, "phi")
-                            parameters = pd.concat([parameters, parameter_table(
-                                {"phi": phi}, ["phi"], "precision", PHI_PRIOR)], ignore_index=True)
-                            phi_draws = phi.reshape(-1)
-                            observed_visits = (~np.isnan(response)).sum(axis=1)
-                            site_predictions = pd.concat([
-                                pd.DataFrame({"observed_proportion": np.where(
-                                    observed_visits > 0,
-                                    np.nansum(response == 1, axis=1) / np.maximum(observed_visits, 1), np.nan)}),
-                                summarise_draws(site_draws, "expected_proportion"),
-                            ], axis=1)
+                    coefficients = np.concatenate([posterior_array(idata, "intercept")[..., None],
+                                                   posterior_array(idata, "beta")], axis=-1)
+                    parameters = parameter_table({term: coefficients[..., k] for k, term in enumerate(model_terms)},
+                                                 model_terms, "naive_occupancy")
+                    coefficient_draws = coefficients.reshape(-1, coefficients.shape[-1])
+                    site_draws = probability_draws(project_covariates, coefficient_draws)
+                    site_predictions = summarise_draws(site_draws, "naive_occupancy_probability")
                     cell_draws = probability_draws(prediction_data, coefficient_draws)
 
                     diagnostics = mcmc_diagnostics(idata, parameters)
@@ -815,9 +662,7 @@ def main() -> None:
                         status_table.loc[index, column] = diagnostics[column]
                     status_table.loc[index, "terms_overlap_above_threshold"] = "; ".join(
                         diagnostics["terms_overlap_above_threshold"])
-                    ppc = posterior_predictive_check(
-                        response, site_draws, detection_draws, MCMC_SEED + index,
-                        phi_draws if model_name == "beta_binomial" else None)
+                    ppc = posterior_predictive_check(response, site_draws, MCMC_SEED + index)
                     for statistic, check in ppc.items():
                         status_table.loc[index, f"ppc_{statistic}_p"] = check["p_value"]
 
@@ -856,9 +701,7 @@ def main() -> None:
                                         "ess_threshold": ESS_THRESHOLD, "bfmi_threshold": BFMI_THRESHOLD,
                                         "overlap_threshold": OVERLAP_THRESHOLD},
                         "prior": {"distribution": "logistic", "location": PRIOR_MEAN, "scale": PRIOR_SCALE,
-                                  "sd": PRIOR_SD,
-                                  "phi": ({"distribution": "exponential", "mean": PHI_PRIOR_MEAN}
-                                          if model_name == "beta_binomial" else None)},
+                                  "sd": PRIOR_SD},
                         "posterior_predictive_check": ppc,
                         "parameter_estimates": parameters,
                         "fit_warnings": fit_warnings,
@@ -876,9 +719,6 @@ def main() -> None:
                         "naive_occupancy_scope": "Proportion of surveyed sites with at least one detection in "
                                                  "this species' project; repeated across site rows. "
                                                  "detected_at_site is the site-level 0/1 indicator.",
-                        "conditional_occupancy": (
-                            "Posterior of z_i given the detection history; detected sites have probability 1 "
-                            "under the no-false-positive assumption." if model_name == "occupancy" else None),
                         "by_site": site_table,
                     }
             status_table.loc[index, "status"] = summary["status"]
@@ -898,8 +738,8 @@ def main() -> None:
         fitted = table["status"].isin(["converged", "not_converged"])
         fitted_any |= bool(fitted.any())
         overlap = (table["terms_overlap_above_threshold"] != "").sum()
-        ppc_columns = table[["ppc_sites_with_detections_p", "ppc_total_detections_p"]]
-        ppc_outside = ((ppc_columns < PPC_BOUNDS[0]) | (ppc_columns > PPC_BOUNDS[1])).any(axis=1)[fitted].sum()
+        ppc_column = table["ppc_sites_with_detections_p"]
+        ppc_outside = ((ppc_column < PPC_BOUNDS[0]) | (ppc_column > PPC_BOUNDS[1]))[fitted].sum()
         print(f"{model_name}: fitted {fitted.sum()} of {len(species)} species; "
               f"converged: {(table['status'] == 'converged').sum()}; "
               f"failed: {table['status'].str.startswith('failed').sum()}; "

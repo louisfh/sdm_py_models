@@ -2,15 +2,17 @@
 
 This repo contains SDM.py model code for running on chorus. Each different analysis is contained in a separate directory:
 
-- `Occurrence/`: occupancy, logistic regression and beta-binomial regression models per species, projected over raster covariates
+- `Occurrence/`: logistic regression per species (occurrence probability), projected over raster covariates
 - `Call_density/`: call density per species and point from classifier scores and review labels
 - `Integrated/`: eBird + acoustics Royle-Nichols model in Stan, shared by two analyses:
   - `Integrated/Two_stage/`: regional eBird encounter rate as a covariate for a local acoustic model
   - `Integrated/Joint/`: eBird checklists and acoustics fitted together (needs the eBird checklists on the machine)
 - `BFI/`: Bird-Friendliness Index per site and area, from call density, conservation scores and functional groups
-- `Point-level/`: no code yet
-- `Richness/`: no code yet
 - `Template/`: an example analysis that fits nothing and writes blank outputs, showing what each directory contains. Copy it to start a new analysis.
+
+Everything above implements a section of the technical scope document (*Data flow: Chorus → Kitzes Lab analysis pipelines → Canopy*).
+
+- `Extras/`: analyses that are **not** in the technical scope, such as the occupancy and beta-binomial models, and the `Point-level` and `Richness` placeholders. They are not part of the Canopy integration. `Extras/README.md` lists them and the rules for the folder. Nothing outside `Extras/` depends on it.
 
 ## Directory structure
 
