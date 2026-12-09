@@ -1,22 +1,22 @@
 # sdm_py_models
 
-This repo contains SDM.py model code for running on chorus. Each different analysis is contained in a separate directory:
+This repo contains SDM.py model code for running on the cloud. Each different analysis is contained in a separate directory:
 
 - `Occurrence/`: logistic regression per species (occurrence probability), projected over raster covariates
 - `Call_density/`: call density per species and point from classifier scores and review labels
-- `Integrated/`: eBird + acoustics Royle-Nichols model in Stan, shared by two analyses:
+- `Integrated/`: eBird + acoustics Royle-Nichols model in Stan. There are multiple ways to do this and I've supplied code for two that we plan to do.
   - `Integrated/Two_stage/`: regional eBird encounter rate as a covariate for a local acoustic model
   - `Integrated/Joint/`: eBird checklists and acoustics fitted together (needs the eBird checklists on the machine)
 - `BFI/`: Bird-Friendliness Index per site and area, from call density, conservation scores and functional groups
-- `EXAMPLE/`: an example analysis that fits nothing and writes blank outputs, showing what each directory contains. Copy it to start a new analysis.
+- `EXAMPLE/`: an example analysis that fits nothing and writes blank outputs, but is intended to show what each directory is expected to contain. Copy it to start a new analysis.
 
-Everything above implements a section of the technical scope document (*Data flow: Chorus → Kitzes Lab analysis pipelines → Canopy*).
+Each of these is meant to be an implementation of one of the sections of the technical scope document (*Data flow: Chorus → Kitzes Lab analysis pipelines → Canopy*).
 
 - `Extras/`: These are analysis that are **not** in the technical scope but I implemented because I thought it was worthwhile to have them. This includes occupancy and beta-binomial models. `Extras/README.md` lists them and gives some specific details. You can ignore this directory if we do not end up implementing any of these models.
 - 
 ## Pipeline
 
-All inputs go in one shared folder, `Inputs/`. Each analysis reads from it and writes only to its own folder. Some analyses also read another analysis's output:
+All inputs go in one shared folder, `Inputs/`. Each analysis reads from it. Some analyses also read another analysis's output:
 
 ```
 Inputs/ ──┬──► Call_density ──┬──► BFI
