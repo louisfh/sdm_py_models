@@ -11,24 +11,10 @@ Scores are on the logit scale.
 Run from the repository root: `.venv/bin/python run.py Call_density` (or `.venv/bin/python Call_density/01_SDM.py`)
 
 ## Inputs
-- `1_Input_from_chorus/Chorus_detection_history.csv`: reviewed windows, exported by Chorus. Used to fit the calibration. `score` is read on the scale set by `CHORUS_SCORE_SCALE` in `01_SDM.py`: `"confidence"` (0 to 1, converted to logit) or `"logit"`.
-- `1_Input_from_chorus/Unlabelled_scores/*.csv`: logit-scale classifier scores for every window, used for the unreviewed windows. **These files are not yet exported by Chorus.** The script expects the format below.
+- `1_Input_from_chorus/Chorus_detection_history.csv`: the standard Chorus export (see the top-level README). Its reviewed windows (`confirmed` = 1, `rejected` = 0) are used to fit the calibration; `uncertain` and `unreviewed` windows are calibrated from their score like any other window. `score` is read on the scale set by `CHORUS_SCORE_SCALE` in `01_SDM.py`: `"confidence"` (0 to 1, converted to logit; the Chorus export) or `"logit"`.
+- `1_Input_from_chorus/Unlabelled_scores/*.csv`: logit-scale classifier scores for every window. **Chorus does not export these yet.** The format is an assumption made in this repository; it is described under "`Unlabelled_scores/*.csv`" in the top-level README.
 
-### Expected format of `Unlabelled_scores/*.csv`
-- One CSV per species, any file name ending in `.csv` (e.g. `<Species>_<project>.csv`)
-- One row for every 3 s window of every recording; no windows left out
-- Number of windows at a point = number of rows for that point (plus labelled windows not in the file)
-
-| Column | Content |
-|---|---|
-| `Start (s)` | window start in the recording, matched to `detection_start_seconds` |
-| `Scientific name` | species; one species per file, matching `scientific_name` |
-| `Score` | classifier score on the logit scale |
-| `File` | recording path; the file name (after the last `/` or `\`) is matched to `filename` |
-| `site` | site number |
-| `project` | `Calima` or `San Carlos`; point = `<project>_<site>`, matching `location_name` |
-
-Other columns are ignored. Scores are rounded to 0.01 when summing calibrated probabilities.
+Scores are rounded to 0.01 (logit units) when summing calibrated probabilities.
 
 ## Outputs (`4_Expected_output/`)
 - `CSV/call_density_by_point.csv`: expected calls and call density per species and point (mean, sd, 95% interval)
