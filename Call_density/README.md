@@ -8,7 +8,7 @@ Scores are on the logit scale.
 2. Calibrate every unreviewed window at the point with the posterior of that point's (a, b). Points without labelled windows are not calibrated.
 3. Call density at a point = (sum of labels + sum of calibrated probabilities) / number of windows, per posterior draw
 
-Run from the repository root: `.venv/bin/python Call_density/01_SDM.py`
+Run from the repository root: `.venv/bin/python run.py Call_density` (or `.venv/bin/python Call_density/01_SDM.py`)
 
 ## Inputs
 - `1_Input_from_chorus/Chorus_detection_history.csv`: reviewed windows, exported by Chorus. Used to fit the calibration. `score` is read on the scale set by `CHORUS_SCORE_SCALE` in `01_SDM.py`: `"confidence"` (0 to 1, converted to logit) or `"logit"`.

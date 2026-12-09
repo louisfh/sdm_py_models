@@ -7,7 +7,7 @@ Fits three Bayesian models per species (PyMC) and projects them over the covaria
 - Beta-binomial: k_i ~ BetaBinomial(n_i, mu_i phi, (1 - mu_i) phi), logit(mu_i) = X_i beta, one row per site; k_i = visits with a detection, n_i = observed visits, mu_i = expected proportion of visits with a detection, phi = precision. Sites with no observed visits are left out.
 - Priors: logistic(0, 1) on every intercept and coefficient; phi ~ Exponential(mean 10)
 
-Run from the repository root: `.venv/bin/python Occurrence/01_SDM.py`
+Run from the repository root: `.venv/bin/python run.py Occurrence` (or `.venv/bin/python Occurrence/01_SDM.py`)
 
 ## Inputs
 - `1_Input_from_chorus/Chorus_detection_history.csv` (confirmed = 1, rejected / uncertain = 0, unreviewed = missing)

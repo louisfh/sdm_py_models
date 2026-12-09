@@ -7,3 +7,4 @@ rasterio>=1.4
 netCDF4>=1.7
 scipy>=1.13
 pyarrow>=15
+cmdstanpy>=1.2   # Integrated/ (Two_stage, Joint; also needs CmdStan: python -c "import cmdstanpy; cmdstanpy.install_cmdstan()")
