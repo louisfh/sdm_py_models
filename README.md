@@ -1,8 +1,6 @@
 # sdm_py_models
 
-Code that is run on bird detection data exported from Chorus.
-
-Each top-level directory is one type of analysis:
+This repo contains SDM.py model code for running on chorus. Each different analysis is contained in a separate directory:
 
 - `Occurrence/`: occupancy, logistic regression and beta-binomial regression models per species, projected over raster covariates
 - `Call_density/`: call density per species and point from classifier scores and review labels
