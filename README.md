@@ -10,7 +10,7 @@ This repo contains SDM.py model code for running on the cloud. Each different an
 - `BFI/`: Bird-Friendliness Index per site and area, from call density, conservation scores and functional groups
 - `EXAMPLE/`: an example analysis that fits nothing and writes blank outputs, but is intended to show what each directory is expected to contain. Copy it to start a new analysis.
 
-Each of these is meant to be an implementation of one of the sections of the technical scope document (*Data flow: Chorus → Kitzes Lab analysis pipelines → Canopy*).
+Each of these is meant to be an implementation of one of the sections of the technical scope document.
 
 - `Extras/`: These are analysis that are **not** in the technical scope but I implemented because I thought it was worthwhile to have them. This includes occupancy and beta-binomial models. `Extras/README.md` lists them and gives some specific details. You can ignore this directory if we do not end up implementing any of these models.
 - 
@@ -27,14 +27,14 @@ uv pip install --python .venv/bin/python -r requirements.txt
 
 - The third line installs CmdStan, which Occurrence and Integrated use to run their Stan models. It downloads and compiles CmdStan (a few minutes, once).
 - The last line runs the whole pipeline on `Example_inputs/`: made-up data for 30 points and 3 species (`Avis prima`, `Avis secunda`, `Avis tertia`) in exactly the format real inputs must have (`API.md`). It takes about 5 minutes, plus about a minute the first time to compile each Stan model.
-- Results go to `Example_results/<Analysis>/4_Expected_output/`, laid out as with real data. The maps are in the `GEOTIFF/` folders and open in QGIS or any GIS.
-- `Example_inputs/make_example_inputs.py` documents how the data were simulated and rebuilds them.
+- Results go to `Example_results/<Analysis>/4_Expected_output/`, laid out as with real data. The maps are in the `GEOTIFF/` folders.
+- `Example_inputs/make_example_inputs.py` documents how the data were simulated and rebuilds them (because I'm not putting the real data up here).
 
 To run on real data, put the inputs in `Inputs/` (formats in `API.md`) and drop `--example`. `--inputs <folder>` and `--results <folder>` read and write elsewhere.
 
 ## Pipeline
 
-All inputs go in one shared folder, `Inputs/`. Each analysis reads from it. Some analyses also read another analysis's output:
+All inputs go in one shared folder, `Inputs/`. Each analysis reads from it. Some analyses also read another analysis's output - for example to calculate the BFI weighted by call density, you have to have run call density first.
 
 ```
 Inputs/ ──┬──► Call_density ──┬──► BFI
@@ -55,7 +55,7 @@ Inputs/ ──┬──► Call_density ──┬──► BFI
 
 ## Inputs/
 
-All of the input files should be in this directory. Only the covariate rasters are stored in git, other data (such as the ebird derived data) should not be shared as part of a public repo and so I haven't included it here. 
+All of the input files should be in this directory. Only the covariate rasters are stored in git, other data (such as the ebird derived data which I think we don't have the rights to re-share) shouldn't be shared as part of a public repo and so I haven't included them here. 
 
 | Path in `Inputs/` | Content | Used by |
 |---|---|---|
@@ -69,7 +69,7 @@ All of the input files should be in this directory. Only the covariate rasters a
 
 ## Directory structure and running
 
-Each analysis folder contains one main script, `01_SDM.py` and a README. The script creates its output folders when it runs, but they follow the below pattern:
+Each analysis folder contains one main script, `01_SDM.py` and a README. The script creates its output folders when it runs, but they follow the below general pattern:
 
 ```
 Inputs/                      shared inputs (see above)
@@ -96,8 +96,8 @@ Run analyses from the repository root with the runner, which finds every `01_SDM
 
 ## Input and output formats
 
-`API.md` is the contract: the exact columns and rules for every input (the standard Chorus export, the assumed unlabelled-scores format, the rasters, species and area tables, encounter-rate rasters and eBird checklists) and every output (tables, GeoTIFFs, file names). The scripts check their inputs against it.
+`API.md` is meant to be a guideline document for explaining the columns and rules for all the inputs (the standard Chorus export, the assumed unlabelled-scores format, the rasters, species and area tables, encounter-rate rasters and eBird checklists) and every output (tables, GeoTIFFs, file names). The scripts check their inputs against it - but we can of course change things if needed. My intention was to provide something super clear.
 
-Two things to know before using real data:
-- **Chorus does not export the unlabelled scores** that Call_density needs (the score of every window). `API.md` gives the format this repository assumes: the Chorus export's own columns.
-- **The covariate rasters in `Inputs/` cover only Calima and San Carlos** (longitude -76.80 to -74.61, latitude 3.70 to 6.45). Points elsewhere need their own rasters in `Inputs/2_Other_inputs/Raster_covariates/`.
+Current issues:
+- **Chorus does not export the unlabelled scores** that Call_density needs (the score of every window). `API.md` gives a suggested format. We can (as discussed) work with summaries of the unlabeled distribution too
+- **The covariate rasters in `Inputs/` currently only cover Calima and San Carlos** (longitude -76.80 to -74.61, latitude 3.70 to 6.45). because those were the pilot sites we've been using `Inputs/2_Other_inputs/Raster_covariates/`.
