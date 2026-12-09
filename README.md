@@ -32,7 +32,6 @@ Inputs/ ──┬──► Call_density ──┬──► BFI
 | 3 | `BFI/` | 3.5 Bird-Friendliness Index | `species.csv`, `areas.csv` (optional) | `Call_density/` | `CSV/bfi_by_site.csv`, `CSV/bfi_by_area.csv` |
 | 4 | `Integrated/Two_stage/` | 3.3 Predicted occurrence maps | Chorus export, encounter-rate rasters, covariate rasters | `Call_density/` | `CSV/site_predictions.csv`, `GEOTIFF/<species_slug>_psi.tif` |
 | 5 | `Integrated/Joint/` | 3.3 Predicted occurrence maps | Chorus export, eBird checklists, covariate rasters | `Call_density/` | `CSV/site_predictions.csv`, `GEOTIFF/<species_slug>_joint_psi.tif` |
-| | not implemented | 3.4 Functional diversity | | | BFI computes a call-density-weighted version internally |
 
 `run.py all` runs these five in this order. `EXAMPLE/` and `Extras/` are not part of the pipeline.
 
