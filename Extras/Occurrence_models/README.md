@@ -19,7 +19,7 @@ Run from the repository root: `.venv/bin/python run.py Extras/Occurrence_models`
 ## Outputs (`4_Expected_output/`)
 - `Covariates/`: raw and standardized covariate rasters and table
 - `Occupancy/`, `BetaBinomial/`:
-  - `GEOTIFF/<Species>_psi.tif` / `<Species>_mu.tif`: projected map (mean, sd, lower_95, upper_95)
+  - `GEOTIFF/<Species>_psi.tif` / `<Species>_mu.tif` (species name with `_` for spaces, e.g. `Ortalis_columbiana`): projected map (mean, sd, lower_95, upper_95)
   - `CSV/`: model status and diagnostics, site predictions (occupancy also gives detection probability and occupancy conditional on the detection history), parameter estimates
   - `JSON/`: per-species summary
   - `NETCDF/`: posterior draws

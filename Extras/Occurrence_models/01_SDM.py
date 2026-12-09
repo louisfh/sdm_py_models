@@ -91,8 +91,13 @@ PPC_BOUNDS = (0.05, 0.95)
 
 # 2. Define input and output paths
 PROJECT_DIR = Path(__file__).resolve().parent
-INPUTS_DIR = PROJECT_DIR.parents[1] / "Inputs"      # shared by all analyses
-INTERMEDIATE_DIR = PROJECT_DIR / "3_Intermediate_outputs"
+REPO_DIR = PROJECT_DIR.parents[1]
+# Shared inputs, and where results are written. Defaults: Inputs/ and this folder.
+# run.py --inputs/--results/--example set these environment variables.
+INPUTS_DIR = Path(os.environ.get("SDM_INPUTS_DIR", REPO_DIR / "Inputs")).resolve()
+RESULTS_ROOT = Path(os.environ.get("SDM_RESULTS_DIR", REPO_DIR)).resolve()
+RESULTS_DIR = RESULTS_ROOT / PROJECT_DIR.relative_to(REPO_DIR)
+INTERMEDIATE_DIR = RESULTS_DIR / "3_Intermediate_outputs"
 CHORUS_INPUT_DIR = INPUTS_DIR / "1_Input_from_chorus"
 RASTER_DIR = INPUTS_DIR / "2_Other_inputs" / "Raster_covariates"
 
@@ -103,7 +108,7 @@ ARU_COORDINATES_FILE = INTERMEDIATE_DIR / "ARU_coordinates.csv"
 
 # Outputs: shared covariate products, then one folder per model with the same
 # CSV / GEOTIFF / NETCDF / JSON layout.
-OUTPUT_DIR = PROJECT_DIR / "4_Expected_output"
+OUTPUT_DIR = RESULTS_DIR / "4_Expected_output"
 COVARIATE_OUTPUT_DIR = OUTPUT_DIR / "Covariates"
 MODEL_OUTPUT_DIRS = {
     "occupancy": OUTPUT_DIR / "Occupancy",
@@ -111,7 +116,7 @@ MODEL_OUTPUT_DIRS = {
 }
 MODEL_SUBDIRS = ["CSV", "GEOTIFF", "NETCDF", "JSON"]
 
-SITE_ID_COLUMNS = ["R_ID", "Project", "Site", "Latitude", "Longitude"]
+SITE_ID_COLUMNS = ["R_ID", "Site", "Latitude", "Longitude"]
 NODATA = -9999
 RASTER_LAYERS = ["mean", "sd", "lower_95", "upper_95"]
 
@@ -433,22 +438,20 @@ def main() -> None:
         fail("Chorus rows must include a scientific name and location name.")
 
     # 6. Generate ARU coordinates and detection history from Chorus
+    # Every point in the Chorus export is one site, named by its location_name.
     location = chorus["location_name"].str.strip()
-    project = np.select(
-        [location.str.startswith("Calima_"), location.str.startswith("San_Carlos_")],
-        ["Calima", "San_Carlos"], default="",
-    )
     aru = pd.DataFrame({
-        "Project": project,
         "Site": location,
         "Latitude": pd.to_numeric(chorus["latitude"], errors="coerce"),
         "Longitude": pd.to_numeric(chorus["longitude"], errors="coerce"),
     }).drop_duplicates()
-    if (aru.isna().any().any() or (aru["Project"] == "").any() or (aru["Site"] == "").any()
-            or (~aru["Latitude"].between(-90, 90)).any() or (~aru["Longitude"].between(-180, 180)).any()
-            or aru.duplicated(["Project", "Site"]).any()):
-        fail("ARU coordinate input contains missing, invalid, or duplicate Project/Site rows.")
-    aru = aru.sort_values(["Project", "Site"]).reset_index(drop=True)
+    if (aru.isna().any().any() or (aru["Site"] == "").any()
+            or (~aru["Latitude"].between(-90, 90)).any() or (~aru["Longitude"].between(-180, 180)).any()):
+        fail("Chorus rows must have a location_name and valid latitude and longitude.")
+    if aru["Site"].duplicated().any():
+        fail("These points have more than one set of coordinates in the Chorus export: "
+             + ", ".join(sorted(aru.loc[aru["Site"].duplicated(), "Site"].unique())))
+    aru = aru.sort_values("Site").reset_index(drop=True)
     aru.to_csv(ARU_COORDINATES_FILE, index=False)
     aru["R_ID"] = np.arange(len(aru))
 
@@ -502,7 +505,9 @@ def main() -> None:
     covariates = pd.concat([aru[SITE_ID_COLUMNS], pd.DataFrame(sampled)], axis=1)
     covariate_values = covariates[covariate_names].to_numpy()
     if (~np.isfinite(covariate_values)).any() or (covariate_values == NODATA).any():
-        fail("Raster covariates must produce finite, non-nodata values for every ARU location.")
+        outside = aru.loc[~np.isfinite(covariate_values).all(axis=1) | (covariate_values == NODATA).any(axis=1), "Site"]
+        fail("These points have no covariate values (outside the covariate rasters, or on nodata cells): "
+             + ", ".join(outside.astype(str)))
     covariates.to_csv(COVARIATES_FILE, index=False)
     covariates = pd.read_csv(COVARIATES_FILE)
     # Covariate names are taken from the header row: every column that is not a
@@ -513,7 +518,7 @@ def main() -> None:
     if set(covariate_names) != set(covariate_rasters):
         fail("Covariate table columns must match the raster covariates: " + ", ".join(covariate_rasters))
 
-    # 8. Validate detections and map sites to projects and covariates
+    # 8. Validate detections and map sites to covariates
     if detections[["site", "visit", "species"]].isna().any().any() or \
             (~detections["detected"].dropna().isin([0, 1])).any():
         fail("Detection rows must have valid site, visit, and species values; detected must be 0, 1, or missing.")
@@ -526,27 +531,12 @@ def main() -> None:
     sites = sorted(detections["site"].unique())
     visits = sorted(detections["visit"].unique())
     species = sorted(detections["species"].unique())
-    site_lookup = covariates.assign(
-        Project=covariates["Project"].str.strip(),
-        label=[s if s.startswith(p + "_") else f"{p}_{s}" for p, s in
-               zip(covariates["Project"].str.strip(), covariates["Site"].str.strip())],
-    ).set_index("label")
+    site_lookup = covariates.assign(label=covariates["Site"].astype(str).str.strip()).set_index("label")
     if site_lookup.index.duplicated().any():
-        fail("Covariates must include a unique, non-missing Project/Site label for each R_ID.")
+        fail("Covariates must include a unique, non-missing Site label for each R_ID.")
     missing_sites = [site for site in sites if site not in site_lookup.index]
     if missing_sites:
         fail("Missing site covariates for location labels: " + ", ".join(missing_sites))
-    site_projects = site_lookup.loc[sites, "Project"].to_numpy()
-    species_projects = (pd.DataFrame({"species": chorus["scientific_name"], "site": location})
-                        .drop_duplicates()
-                        .assign(project=lambda frame: frame["site"].map(site_lookup["Project"])))
-    if species_projects["project"].isna().any():
-        fail("Chorus contains species or locations that cannot be mapped to the covariates.")
-    species_projects = species_projects[["species", "project"]].drop_duplicates()
-    if species_projects["species"].duplicated().any() or \
-            (~species_projects["project"].isin(["Calima", "San_Carlos"])).any():
-        fail("Each Chorus species must belong to exactly one project: Calima or San_Carlos.")
-    species_project = species_projects.set_index("species")["project"]
 
     # 9. Standardize site-level covariates (across all detection sites)
     site_covariates = site_lookup.loc[sites, covariate_names].to_numpy(dtype=float)
@@ -611,7 +601,7 @@ def main() -> None:
     ], axis=1).to_csv(COVARIATE_OUTPUT_DIR / "raster_covariates.csv", index=False)
     bounds = rasterio.transform.array_bounds(shape[0], shape[1], raster_transform)
     raster_metadata = {
-        "projection_scope": "all complete cells in the buffered raster extent, including the other project",
+        "projection_scope": "all raster cells with complete covariates",
         "crs": raster_crs.to_wkt() if raster_crs else None,
         "rows": shape[0], "columns": shape[1],
         "total_cells": shape[0] * shape[1], "predicted_cells": int(complete_cells.sum()),
@@ -666,9 +656,9 @@ def main() -> None:
 
     for index, species_name in enumerate(species):
         name = safe_name(species_name)
-        project_sites = np.flatnonzero(site_projects == species_project[species_name])
-        response = y[project_sites, :, index]
-        project_covariates = site_covariates[project_sites]
+        fitted_sites = np.arange(len(sites))   # every point in the Chorus export
+        response = y[fitted_sites, :, index]
+        fitted_covariates = site_covariates[fitted_sites]
         observed = naive_occupancy(response)
         counts = {
             "detection_records": int(detection_records.get(species_name, 0)),
@@ -688,7 +678,6 @@ def main() -> None:
                 "schema_version": "3.0",
                 "model_type": model_name,
                 "species": species_name,
-                "project": species_project[species_name],
                 "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "status": None,
                 "fit_error": None,
@@ -696,18 +685,18 @@ def main() -> None:
                            "posterior_netcdf": None, "geotiff": None},
                 "data": {
                     **{key: value for key, value in counts.items() if key != "detection_records"},
-                    "number_of_sites": len(project_sites),
+                    "number_of_sites": len(fitted_sites),
                     "number_of_visits": len(visits),
                     "surveyed_sites": observed["surveyed_sites"],
                     "detected_sites": observed["detected_sites"],
                     "naive_occupancy": observed["naive_occupancy"],
-                    "site_ids": [sites[site] for site in project_sites],
+                    "site_ids": [sites[site] for site in fitted_sites],
                     "visit_ids": visits,
                 },
                 "covariates": {
                     "scaling": pd.DataFrame({"covariate": covariate_names, "model_name": covariate_names,
                                              "mean": centers, "sd": scales}),
-                    "normalization_population": "detection sites across both projects",
+                    "normalization_population": "all points in the Chorus export",
                     "raster_sources": [f"Inputs/2_Other_inputs/Raster_covariates/{covariate_rasters[c].name}"
                                        for c in covariate_names],
                 },
@@ -725,7 +714,7 @@ def main() -> None:
                 summary["status"] = "skipped_no_detections"
             else:
                 build = {"occupancy": occupancy_model, "beta_binomial": beta_binomial_model}[model_name]
-                idata, fit_warnings, error = sample(build(response, project_covariates))
+                idata, fit_warnings, error = sample(build(response, fitted_covariates))
                 if idata is None:
                     summary["fit_error"] = error
                     summary["status"] = f"failed: {error}"
@@ -741,14 +730,14 @@ def main() -> None:
                         ], ignore_index=True)
                         coefficient_draws = state.reshape(-1, state.shape[-1])
                         detection_draws = 1.0 / (1.0 + np.exp(-detection.reshape(-1)))
-                        site_draws = probability_draws(project_covariates, coefficient_draws)
+                        site_draws = probability_draws(fitted_covariates, coefficient_draws)
                         site_predictions = pd.concat([
                             summarise_draws(site_draws, "occupancy"),
                             pd.DataFrame({
                                 "detection_probability_mean": detection_draws.mean(),
                                 "detection_probability_lower_95": np.quantile(detection_draws, 0.025),
                                 "detection_probability_upper_95": np.quantile(detection_draws, 0.975),
-                            }, index=range(len(project_sites))),
+                            }, index=range(len(fitted_sites))),
                             summarise_draws(conditional_occupancy_draws(response, site_draws, detection_draws),
                                             "conditional_occupancy"),
                         ], axis=1)
@@ -758,7 +747,7 @@ def main() -> None:
                         parameters = parameter_table({term: coefficients[..., k] for k, term in enumerate(model_terms)},
                                                      model_terms, "proportion_detected")
                         coefficient_draws = coefficients.reshape(-1, coefficients.shape[-1])
-                        site_draws = probability_draws(project_covariates, coefficient_draws)
+                        site_draws = probability_draws(fitted_covariates, coefficient_draws)
                         detection_draws = None
                         phi = posterior_array(idata, "phi")
                         parameters = pd.concat([parameters, parameter_table(
@@ -799,7 +788,7 @@ def main() -> None:
                     site_table = pd.concat([
                         pd.DataFrame({
                             "species": species_name,
-                            "site": [sites[site] for site in project_sites],
+                            "site": [sites[site] for site in fitted_sites],
                             "observed_visits": (~np.isnan(response)).sum(axis=1),
                             "positive_detections": np.nansum(response == 1, axis=1).astype(int),
                             "detected_at_site": observed["detected_at_site"],
@@ -836,11 +825,11 @@ def main() -> None:
                                                    "max": cell_summary["mean"].max()},
                     }
                     summary["predictions"] = {
-                        "site_scope": "original species search project only",
+                        "site_scope": "all points in the Chorus export",
                         "value": definition["prediction"],
                         "interval": "95% equal-tailed posterior credible interval",
                         "naive_occupancy_scope": "Proportion of surveyed sites with at least one detection in "
-                                                 "this species' project; repeated across site rows. "
+                                                 "the Chorus export; repeated across site rows. "
                                                  "detected_at_site is the site-level 0/1 indicator.",
                         "conditional_occupancy": (
                             "Posterior of z_i given the detection history; detected sites have probability 1 "

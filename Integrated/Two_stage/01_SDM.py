@@ -45,7 +45,7 @@ PROJECT_DIR = Path(__file__).resolve().parent
 CHORUS_FILE = c.CHORUS_FILE
 LOCAL_COVARIATE_DIR = c.RASTER_DIR                  # same covariates as Occurrence and Joint
 ENCOUNTER_RATE_DIR = c.OTHER_INPUTS_DIR / "Encounter_rate"
-OUTPUT_DIR = PROJECT_DIR / "4_Expected_output"
+OUTPUT_DIR = c.RESULTS_ROOT / PROJECT_DIR.relative_to(c.REPO_DIR) / "4_Expected_output"
 
 
 def cloglog_floored(er: np.ndarray, floor: float = ER_FLOOR) -> tuple[np.ndarray, float]:

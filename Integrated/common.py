@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -25,8 +26,12 @@ LAYERS = ["mean", "sd", "lower_95", "upper_95"]
 
 INTEGRATED_DIR = Path(__file__).resolve().parent
 STAN_FILE = INTEGRATED_DIR / "integrated_rn.stan"
-CALL_DENSITY_FILE = INTEGRATED_DIR.parent / "Call_density" / "4_Expected_output" / "CSV" / "call_density_by_point.csv"
-INPUTS_DIR = INTEGRATED_DIR.parent / "Inputs"       # shared by all analyses
+REPO_DIR = INTEGRATED_DIR.parent
+# Shared inputs, and where results are written. Defaults: Inputs/ and the repository.
+# run.py --inputs/--results/--example set these environment variables.
+INPUTS_DIR = Path(os.environ.get("SDM_INPUTS_DIR", REPO_DIR / "Inputs")).resolve()
+RESULTS_ROOT = Path(os.environ.get("SDM_RESULTS_DIR", REPO_DIR)).resolve()
+CALL_DENSITY_FILE = RESULTS_ROOT / "Call_density" / "4_Expected_output" / "CSV" / "call_density_by_point.csv"
 CHORUS_FILE = INPUTS_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
 OTHER_INPUTS_DIR = INPUTS_DIR / "2_Other_inputs"
 RASTER_DIR = OTHER_INPUTS_DIR / "Raster_covariates"
@@ -119,7 +124,8 @@ def read_call_density(call_density: Path, chorus: Path) -> pd.DataFrame:
              .drop_duplicates("location_name").rename(columns={"location_name": "point"}))
     if sites[["latitude", "longitude"]].isna().any().any():
         fail("Chorus rows must have coordinates.")
-    density = density.merge(sites, on="point", how="left")
+    # Coordinates come from the Chorus export (Call_density's own copy is dropped to avoid a clash)
+    density = density.drop(columns=["latitude", "longitude"], errors="ignore").merge(sites, on="point", how="left")
     if density["latitude"].isna().any():
         fail("Points without coordinates in the Chorus file: "
              + ", ".join(sorted(density.loc[density["latitude"].isna(), "point"].unique())))
@@ -188,7 +194,8 @@ def site_table(fit, data: pd.DataFrame, n_max: int, /, **labels) -> tuple[pd.Dat
     lam = summarise(fit.stan_variable("lambda_ac"), axis=0)
     n_sum = summarise(n_real.astype(float), axis=0)
     table = pd.DataFrame({
-        **labels, "point": data["point"].to_numpy(), "K": data["K"].to_numpy(), "k": data["k"].to_numpy(),
+        **labels, "point": data["point"].to_numpy(),
+        "latitude": data["latitude"].to_numpy(), "longitude": data["longitude"].to_numpy(), "K": data["K"].to_numpy(), "k": data["k"].to_numpy(),
         "call_density": (data["k"] / data["K"]).to_numpy(),
         "lambda_mean": lam["mean"], "lambda_lower_95": lam["lower_95"], "lambda_upper_95": lam["upper_95"],
         "psi_model_mean": fit.stan_variable("psi_ac").mean(axis=0),

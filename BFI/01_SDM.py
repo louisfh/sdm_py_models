@@ -27,6 +27,7 @@ Run from the repository root:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -41,11 +42,16 @@ N_DRAWS = 1000
 SEED = 2026
 
 PROJECT_DIR = Path(__file__).resolve().parent
-INPUTS_DIR = PROJECT_DIR.parent / "Inputs"          # shared by all analyses
-CALL_DENSITY_FILE = PROJECT_DIR.parent / "Call_density" / "4_Expected_output" / "CSV" / "call_density_by_point.csv"
+REPO_DIR = PROJECT_DIR.parent
+# Shared inputs, and where results are written. Defaults: Inputs/ and this folder.
+# run.py --inputs/--results/--example set these environment variables.
+INPUTS_DIR = Path(os.environ.get("SDM_INPUTS_DIR", REPO_DIR / "Inputs")).resolve()
+RESULTS_ROOT = Path(os.environ.get("SDM_RESULTS_DIR", REPO_DIR)).resolve()
+RESULTS_DIR = RESULTS_ROOT / PROJECT_DIR.relative_to(REPO_DIR)
+CALL_DENSITY_FILE = RESULTS_ROOT / "Call_density" / "4_Expected_output" / "CSV" / "call_density_by_point.csv"
 SPECIES_FILE = INPUTS_DIR / "2_Other_inputs" / "species.csv"
 AREAS_FILE = INPUTS_DIR / "2_Other_inputs" / "areas.csv"
-OUTPUT_DIR = PROJECT_DIR / "4_Expected_output" / "CSV"
+OUTPUT_DIR = RESULTS_DIR / "4_Expected_output" / "CSV"
 
 
 def fail(message: str) -> None:
@@ -159,6 +165,9 @@ def main() -> None:
         species_scored=("species", "size"), functional_groups=("group", "nunique"))
     sites = site_keys.join(per_site, on=["deployment", "point"]).assign(
         area=lambda frame: frame["point"].map(areas.set_index("point")["area"]))
+    for column in ["latitude", "longitude"]:   # passed through from Call_density when present
+        if column in density.columns:
+            sites[column] = sites["point"].map(density.drop_duplicates("point").set_index("point")[column])
     sites = pd.concat([
         sites,
         pd.DataFrame({**summarise(diversity, "functional_diversity"),

@@ -49,7 +49,7 @@ PROJECT_DIR = Path(__file__).resolve().parent
 CHORUS_FILE = c.CHORUS_FILE
 LOCAL_COVARIATE_DIR = c.RASTER_DIR                  # same covariates as Occurrence and Two_stage
 EBIRD_DIR = c.OTHER_INPUTS_DIR / "eBird"
-OUTPUT_DIR = PROJECT_DIR / "4_Expected_output"
+OUTPUT_DIR = c.RESULTS_ROOT / PROJECT_DIR.relative_to(c.REPO_DIR) / "4_Expected_output"
 
 CHECKLIST_COLUMNS = ["checklist_id", "latitude", "longitude", "year", "day_of_year", "hours_of_day",
                      "duration_hrs", "effort_distance_km", "number_observers"]

@@ -4,6 +4,7 @@ Every analysis folder has exactly one main script, 01_SDM.py. This finds them an
 runs the ones asked for, from the repository root, with the same Python.
 
     .venv/bin/python run.py --list
+    .venv/bin/python run.py all --example          # dry run of the whole pipeline on made-up data
     .venv/bin/python run.py all                    # every in-scope analysis, in dependency order
     .venv/bin/python run.py Occurrence
     .venv/bin/python run.py Call_density BFI       # in that order; stops at the first failure
@@ -11,12 +12,15 @@ runs the ones asked for, from the repository root, with the same Python.
     .venv/bin/python run.py Integrated/Joint -- --species "Ortalis columbiana"
 
 Arguments after -- are passed to the script (one folder only). Every analysis
-reads its inputs from the shared Inputs/ folder (see README.md).
+reads its inputs from the shared Inputs/ folder and writes its results into its
+own folder (see API.md). --inputs and --results change both; --example reads
+Example_inputs/ and writes to Example_results/.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -24,7 +28,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SCRIPT = "01_SDM.py"
-SKIP = {".venv", ".git", "__pycache__"}
+SKIP = {".venv", ".git", "__pycache__", "Example_results"}
+EXAMPLE_INPUTS = ROOT / "Example_inputs"
+EXAMPLE_RESULTS = ROOT / "Example_results"
 
 # In-scope analyses in dependency order, run by `run.py all`. Call_density comes
 # first because BFI and both Integrated analyses read its output. EXAMPLE and
@@ -68,7 +74,23 @@ def main() -> None:
     parser.add_argument("--list", action="store_true", help="list the analysis folders and exit")
     parser.add_argument("--keep-going", action="store_true",
                         help="carry on after a failure and list the failures at the end")
+    parser.add_argument("--example", action="store_true",
+                        help="use the made-up data in Example_inputs/ and write to Example_results/")
+    parser.add_argument("--inputs", type=Path, help="inputs folder, laid out like Inputs/ (default: Inputs/)")
+    parser.add_argument("--results", type=Path,
+                        help="write results under this folder instead of into each analysis folder")
     args = parser.parse_args(argv)
+    if args.example and (args.inputs or args.results):
+        sys.exit("Error: --example cannot be combined with --inputs or --results.")
+    if args.example:
+        args.inputs, args.results = EXAMPLE_INPUTS, EXAMPLE_RESULTS
+    environment = dict(os.environ)
+    if args.inputs:
+        if not args.inputs.is_dir():
+            sys.exit(f"Error: inputs folder not found: {args.inputs}")
+        environment["SDM_INPUTS_DIR"] = str(args.inputs.resolve())
+    if args.results:
+        environment["SDM_RESULTS_DIR"] = str(args.results.resolve())
 
     found = analyses()
     if args.list or not args.folders:
@@ -88,7 +110,7 @@ def main() -> None:
         command = [sys.executable, str(found[name].relative_to(ROOT)), *extra]
         print(f"=== {name}: {' '.join(command[1:])}", flush=True)
         start = time.time()
-        code = subprocess.call(command, cwd=ROOT)
+        code = subprocess.call(command, cwd=ROOT, env=environment)
         if code != 0:
             print(f"=== {name} failed (exit code {code})", flush=True)
             failed.append(name)

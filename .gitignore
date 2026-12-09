@@ -37,3 +37,9 @@ Occurrence/logistic
 !EXAMPLE/2_Other_inputs/*
 !EXAMPLE/3_Intermediate_outputs/*
 !EXAMPLE/4_Expected_output/*
+
+# Made-up example inputs are tracked; results of `run.py --example` are not
+!Example_inputs/1_Input_from_chorus/*
+!Example_inputs/2_Other_inputs/*
+!Example_inputs/**/*.tif
+Example_results/

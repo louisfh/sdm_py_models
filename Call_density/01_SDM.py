@@ -1,7 +1,6 @@
 """Estimate call density per species and point with Bayesian Platt scaling.
 
-For each species and point:
-Scores are on the logit scale.
+For each species and point (scores are converted to the logit scale first):
 1. Fit P(call | score) = inverse_logit(a + b * score) to the reviewed
    windows at that point in Chorus_detection_history.csv (confirmed = 1,
    rejected = 0). Each point has its own (a, b).
@@ -64,10 +63,10 @@ PRIOR_SD = 2.5
 # labels; they are treated as unreviewed windows and calibrated from their score.
 LABELS = {"confirmed": 1, "rejected": 0}
 
-# Scores. Unlabelled score files: column "Score", logit scale, one row for every
-# window. Chorus_detection_history.csv: column "score", on the scale set by
-# CHORUS_SCORE_SCALE ("logit", or "confidence" for 0 to 1 scores, which are
-# converted with logit(c) = log(c / (1 - c)) after clipping to CONFIDENCE_CLIP).
+# Scores. Chorus_detection_history.csv and the unlabelled score files use the same
+# columns, and their "score" is on the scale set by CHORUS_SCORE_SCALE: "confidence"
+# (0 to 1, as Chorus exports it; converted with logit(c) = log(c / (1 - c)) after
+# clipping to CONFIDENCE_CLIP) or "logit".
 CHORUS_SCORE_SCALE = "confidence"
 CONFIDENCE_CLIP = (0.00005, 0.99995)
 # Unlabelled scores are rounded to SCORE_ROUNDING (logit units) when summing
@@ -78,15 +77,21 @@ SCORE_ROUNDING = 0.01
 SCORE_TOLERANCE = 0.01
 
 PROJECT_DIR = Path(__file__).resolve().parent
-INPUTS_DIR = PROJECT_DIR.parent / "Inputs"          # shared by all analyses
+REPO_DIR = PROJECT_DIR.parent
+# Shared inputs, and where results are written. Defaults: Inputs/ and this folder.
+# run.py --inputs/--results/--example set these environment variables.
+INPUTS_DIR = Path(os.environ.get("SDM_INPUTS_DIR", REPO_DIR / "Inputs")).resolve()
+RESULTS_ROOT = Path(os.environ.get("SDM_RESULTS_DIR", REPO_DIR)).resolve()
+RESULTS_DIR = RESULTS_ROOT / PROJECT_DIR.relative_to(REPO_DIR)
 CHORUS_FILE = INPUTS_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
 SCORES_DIR = INPUTS_DIR / "1_Input_from_chorus" / "Unlabelled_scores"
-OUTPUT_DIR = PROJECT_DIR / "4_Expected_output"
+OUTPUT_DIR = RESULTS_DIR / "4_Expected_output"
 CSV_DIR = OUTPUT_DIR / "CSV"
 NETCDF_DIR = OUTPUT_DIR / "NETCDF"
 
-SCORE_COLUMNS = ["Start (s)", "Scientific name", "Score", "File", "site", "project"]
-PROJECTS = {"Calima": "Calima", "San Carlos": "San_Carlos", "San_Carlos": "San_Carlos"}
+# Unlabelled score files: the same columns as the Chorus export (others are ignored),
+# one row for every window of every recording.
+SCORE_COLUMNS = ["scientific_name", "location_name", "filename", "detection_start_seconds", "score"]
 
 
 def fail(message: str) -> None:
@@ -102,18 +107,23 @@ def inverse_logit(x: np.ndarray) -> np.ndarray:
     return 1.0 / (1.0 + np.exp(-x))
 
 
+def to_logit(score: pd.Series) -> np.ndarray:
+    """Classifier scores on the logit scale, whatever CHORUS_SCORE_SCALE they are on."""
+    if CHORUS_SCORE_SCALE == "confidence":
+        return logit(score.to_numpy(float))
+    if CHORUS_SCORE_SCALE == "logit":
+        return score.to_numpy(float)
+    fail('CHORUS_SCORE_SCALE must be "logit" or "confidence"')
+
+
 def read_scores(path: Path) -> pd.DataFrame:
     header = pd.read_csv(path, nrows=0).columns
     missing = [column for column in SCORE_COLUMNS if column not in header]
     if missing:
         fail(f"{path.name} is missing columns: {', '.join(missing)} (expected: {', '.join(SCORE_COLUMNS)})")
     scores = pd.read_csv(path, usecols=SCORE_COLUMNS, engine="pyarrow")
-    scores["filename"] = scores["File"].str.replace("\\", "/", regex=False).str.split("/").str[-1]
-    project = scores["project"].map(PROJECTS)
-    if project.isna().any():
-        fail(f"Unknown project names in {path.name}: {sorted(scores.loc[project.isna(), 'project'].unique())}")
-    scores["location_name"] = project + "_" + scores["site"].astype(str)
-    scores = scores.rename(columns={"Start (s)": "start", "Score": "logit_score", "Scientific name": "species"})
+    scores["logit_score"] = to_logit(scores["score"])
+    scores = scores.rename(columns={"scientific_name": "species", "detection_start_seconds": "start"})
     return scores[["species", "location_name", "filename", "start", "logit_score"]]
 
 
@@ -187,7 +197,8 @@ def sampler_diagnostics(idata) -> dict:
 
 
 def safe_name(name: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_]+", "_", name)
+    """Species name for file names: lower case, words joined by _ (e.g. ortalis_columbiana)."""
+    return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
 
 
 def summarise(draws: np.ndarray, prefix: str) -> dict:
@@ -218,17 +229,15 @@ def main() -> None:
     chorus["review_status"] = chorus["review_status"].fillna("").str.strip().str.lower()
     chorus["label"] = chorus["review_status"].map(LABELS)
     chorus = chorus.rename(columns={"scientific_name": "species", "detection_start_seconds": "start"})
-    if CHORUS_SCORE_SCALE == "confidence":
-        chorus["logit_score"] = logit(chorus["score"].to_numpy(float))
-    elif CHORUS_SCORE_SCALE == "logit":
-        chorus["logit_score"] = chorus["score"].astype(float)
-    else:
-        fail('CHORUS_SCORE_SCALE must be "logit" or "confidence"')
+    coordinates = (chorus[["location_name", "latitude", "longitude"]].dropna()
+                   .drop_duplicates("location_name").set_index("location_name")
+                   if {"latitude", "longitude"} <= set(chorus.columns) else pd.DataFrame(columns=["latitude", "longitude"]))
+    chorus["logit_score"] = to_logit(chorus["score"])
 
     print("Reading score files", flush=True)
     score_tables = {}
     for path in score_files:
-        species_in_file = pd.read_csv(path, usecols=["Scientific name"], engine="pyarrow")["Scientific name"].unique()
+        species_in_file = pd.read_csv(path, usecols=["scientific_name"], engine="pyarrow")["scientific_name"].unique()
         if len(species_in_file) != 1:
             fail(f"{path.name} must contain exactly one species; found {len(species_in_file)}")
         score_tables[species_in_file[0]] = path
@@ -320,6 +329,8 @@ def main() -> None:
             density_rows.append({
                 "species": species,
                 "point": point,
+                "latitude": coordinates["latitude"].get(point, np.nan),
+                "longitude": coordinates["longitude"].get(point, np.nan),
                 "recording_files": point_scores["filename"].nunique(),
                 "total_windows": total_windows,
                 "labelled_windows": len(point_labels),
