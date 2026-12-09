@@ -37,7 +37,7 @@ Inputs/ ──┬──► Call_density ──┬──► BFI
 
 ## Inputs/
 
-Everything an analysis reads, other than another analysis's output, lives here. Only the covariate rasters are stored in git; add the rest yourself.
+All of the input files should be in this directory. Only the covariate rasters are stored in git, other data (such as the ebird derived data) should not be shared as part of a public repo and so I haven't included it here. 
 
 | Path in `Inputs/` | Content | Used by |
 |---|---|---|
