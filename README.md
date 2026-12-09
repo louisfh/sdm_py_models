@@ -14,32 +14,70 @@ Everything above implements a section of the technical scope document (*Data flo
 
 - `Extras/`: These are analysis that are **not** in the technical scope but I implemented because I thought it was worthwhile to have them. This includes occupancy and beta-binomial models. `Extras/README.md` lists them and gives some specific details. You can ignore this directory if we do not end up implementing any of these models.
 - 
-## Directory structure
+## Pipeline
 
-Each analysis directory has the same layout. Data folders are not tracked in git, except `Occurrence/2_Other_inputs/Raster_covariates` and the example files in `Template/`.
+All inputs go in one shared folder, `Inputs/`. Each analysis reads from it and writes only to its own folder. Some analyses also read another analysis's output:
 
-Each analysis directory has exactly one main script, `01_SDM.py` (whatever the analysis is). Run it from the repository root with the runner, which finds every `01_SDM.py`:
+```
+Inputs/ ──┬──► Call_density ──┬──► BFI
+          │                   ├──► Integrated/Two_stage   (also reads Inputs/)
+          │                   └──► Integrated/Joint       (also reads Inputs/)
+          └──► Occurrence
+```
+
+| Order | Folder | Scope section | Reads from `Inputs/` | Needs output of | Main outputs (in the folder's `4_Expected_output/`) |
+|---|---|---|---|---|---|
+| 1 | `Call_density/` | 3.2 Call density | Chorus export, unlabelled scores | | `CSV/call_density_by_point.csv` |
+| 2 | `Occurrence/` | 3.1 Modelled species occurrence (its map also serves 3.3) | Chorus export, covariate rasters | | `Logistic/CSV/site_predictions.csv`, `Logistic/GEOTIFF/<Species>_p.tif` |
+| 3 | `BFI/` | 3.5 Bird-Friendliness Index | `species.csv`, `areas.csv` (optional) | `Call_density/` | `CSV/bfi_by_site.csv`, `CSV/bfi_by_area.csv` |
+| 4 | `Integrated/Two_stage/` | 3.3 Predicted occurrence maps | Chorus export, encounter-rate rasters, covariate rasters | `Call_density/` | `CSV/site_predictions.csv`, `GEOTIFF/<species_slug>_psi.tif` |
+| 5 | `Integrated/Joint/` | 3.3 Predicted occurrence maps | Chorus export, eBird checklists, covariate rasters | `Call_density/` | `CSV/site_predictions.csv`, `GEOTIFF/<species_slug>_joint_psi.tif` |
+| | not implemented | 3.4 Functional diversity | | | BFI computes a call-density-weighted version internally |
+
+`run.py all` runs these five in this order. `Template/` and `Extras/` are not part of the pipeline.
+
+## Inputs/
+
+Everything an analysis reads, other than another analysis's output, lives here. Only the covariate rasters are stored in git; add the rest yourself.
+
+| Path in `Inputs/` | Content | Used by |
+|---|---|---|
+| `1_Input_from_chorus/Chorus_detection_history.csv` | standard Chorus export (format below) | Call_density, Occurrence, Integrated/Two_stage, Integrated/Joint, Extras/Occurrence_models |
+| `1_Input_from_chorus/Unlabelled_scores/*.csv` | classifier score of every window; **not exported by Chorus yet** (assumed format below) | Call_density |
+| `2_Other_inputs/Raster_covariates/*.tif` | environmental covariates, **tracked in git** (details below) | Occurrence, Integrated/Joint, Integrated/Two_stage (optional), Extras/Occurrence_models |
+| `2_Other_inputs/species.csv` | conservation score and functional group per species (`BFI/README.md`) | BFI |
+| `2_Other_inputs/areas.csv` | optional: point to area | BFI |
+| `2_Other_inputs/Encounter_rate/<species_slug>_encounter_rate.tif` | regional eBird encounter rate, produced outside this repository (`Integrated/Two_stage/README.md`) | Integrated/Two_stage |
+| `2_Other_inputs/eBird/checklists.parquet`, `observations.parquet` | eBird checklists, already on the machine (`Integrated/Joint/README.md`) | Integrated/Joint |
+
+## Directory structure and running
+
+Each analysis folder has exactly one main script, `01_SDM.py` (whatever the analysis is), and a README. The script creates its output folders when it runs; they are not stored in git.
+
+```
+Inputs/                      shared inputs (see above)
+<Analysis>/
+  01_SDM.py                  the analysis script (the only one run.py looks for)
+  README.md
+  3_Intermediate_outputs/    written by the script, if it has intermediate files
+  4_Expected_output/         written by the script: the results
+```
+
+`Template/` is the exception: it is a complete example, with made-up inputs in `Template/Example_inputs/` (laid out like `Inputs/`) and example outputs, all tracked in git. Copy it to start a new analysis.
+
+Run analyses from the repository root with the runner, which finds every `01_SDM.py`:
 
 ```bash
-.venv/bin/python run.py --list                     # analysis folders
+.venv/bin/python run.py --list                     # analysis folders and the pipeline order
+.venv/bin/python run.py all                        # the whole pipeline, in order; stops at the first failure
+.venv/bin/python run.py all --keep-going           # carry on after a failure, list failures at the end
 .venv/bin/python run.py Occurrence
-.venv/bin/python run.py Call_density BFI           # in order; stops at the first failure
 .venv/bin/python run.py Integrated/Joint -- --species "Ortalis columbiana"   # after -- : passed to the script
 ```
 
 A unique last folder name also works (`run.py Joint`). Running a script directly (`.venv/bin/python Occurrence/01_SDM.py`) does the same.
 
-```
-<Analysis>/
-  01_SDM.py                 the analysis script (the only one run.py looks for)
-  README.md
-  1_Input_from_chorus/      files exported from Chorus
-  2_Other_inputs/           other inputs (e.g. Raster_covariates/*.tif for Occurrence)
-  3_Intermediate_outputs/   written by the script
-  4_Expected_output/        written by the script
-```
-
-## 1_Input_from_chorus
+## Inputs/1_Input_from_chorus
 
 Two kinds of input come from Chorus. **Only the first is exported by Chorus today.**
 
@@ -86,7 +124,7 @@ Columns each analysis reads (others are ignored):
 
 Call density (technical scope, Section 3.2) needs the classifier score of **every** window, not only the windows in the Chorus export. **Chorus does not export these scores yet.** Until it does, `Call_density/` expects them in the format below. This format is an assumption made in this repository, not a Chorus format. It follows the score files from the Calima and San Carlos pilot.
 
-Files go in `Call_density/1_Input_from_chorus/Unlabelled_scores/`:
+Files go in `Inputs/1_Input_from_chorus/Unlabelled_scores/`:
 - One CSV per species (any name ending in `.csv`, e.g. `<Species>_<project>.csv`)
 - One row for every window of every recording, with no windows left out, including windows that also appear in `Chorus_detection_history.csv`. The number of windows at a point is the number of rows for that point.
 - The same window grid as the Chorus export: a window is matched to `Chorus_detection_history.csv` on file name and start time, so `Start (s)` must equal `detection_start_seconds` exactly, and the window length must be the same (5 s in the current export)
@@ -104,9 +142,9 @@ Other columns are ignored.
 
 If Chorus adds an export of all window scores, the easiest form for this repository would be the same columns as `Chorus_detection_history.csv`, with `review_status` = `unreviewed`. Only `read_scores()` in `Call_density/01_SDM.py` would need to change, and `site`/`project` would no longer be needed.
 
-## 2_Other_inputs/Raster_covariates (Occurrence)
+## Inputs/2_Other_inputs/Raster_covariates
 
-Covariates for the Occurrence models. Every `.tif` in this folder is used as one covariate.
+Environmental covariates, shared by Occurrence, Integrated/Joint, Integrated/Two_stage and Extras/Occurrence_models, so every model uses the same variables (as Section 3.3 of the scope asks). Every `.tif` in this folder is used as one covariate.
 
 - Single-band GeoTIFF, one per covariate
 - File name without `.tif` = covariate name (must start with a letter; letters, digits, `.` and `_` only)

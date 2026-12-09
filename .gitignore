@@ -6,13 +6,12 @@
 .RData
 .Rproj.user/
 
-# Data: inputs, rasters, classifier scores and generated outputs.
-# Folder structure is kept with .gitkeep files.
+# Data: inputs (all in Inputs/) and generated outputs. Not stored in git, except
+# the exceptions below; folders are created when inputs are added or a script runs.
 **/1_Input_from_chorus/*
 **/2_Other_inputs/*
 **/3_Intermediate_outputs/*
 **/4_Expected_output/*
-!**/.gitkeep
 
 # Backstop for stray data files anywhere else
 *.tif
@@ -25,15 +24,15 @@ __pycache__/
 *.nc
 
 # Covariate rasters are tracked
-!Occurrence/2_Other_inputs/Raster_covariates/
-!Occurrence/2_Other_inputs/Raster_covariates/*.tif
+!Inputs/2_Other_inputs/Raster_covariates/
+!Inputs/2_Other_inputs/Raster_covariates/*.tif
 
 # Compiled Stan models
 Integrated/integrated_rn
 Integrated/*.hpp
 
 # Template example files are tracked
-!Template/1_Input_from_chorus/*
-!Template/2_Other_inputs/*
+!Template/Example_inputs/1_Input_from_chorus/*
+!Template/Example_inputs/2_Other_inputs/*
 !Template/3_Intermediate_outputs/*
 !Template/4_Expected_output/*

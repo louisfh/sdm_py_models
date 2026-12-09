@@ -42,9 +42,9 @@ ER_FLOOR = 0.001            # encounter rates below this (incl. exact 0) are set
 BUFFER_KM = 25.0            # prediction extent around the sites when there are no local covariates
 
 PROJECT_DIR = Path(__file__).resolve().parent
-CHORUS_FILE = PROJECT_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
-LOCAL_COVARIATE_DIR = PROJECT_DIR / "2_Other_inputs" / "Raster_covariates"
-ENCOUNTER_RATE_DIR = PROJECT_DIR / "2_Other_inputs" / "Encounter_rate"
+CHORUS_FILE = c.CHORUS_FILE
+LOCAL_COVARIATE_DIR = c.RASTER_DIR                  # same covariates as Occurrence and Joint
+ENCOUNTER_RATE_DIR = c.OTHER_INPUTS_DIR / "Encounter_rate"
 OUTPUT_DIR = PROJECT_DIR / "4_Expected_output"
 
 
@@ -60,7 +60,9 @@ def main() -> None:
     parser.add_argument("--chorus", type=Path, default=CHORUS_FILE, help="for site coordinates")
     parser.add_argument("--encounter-rate-dir", type=Path, default=ENCOUNTER_RATE_DIR)
     parser.add_argument("--local-covariate-dir", type=Path, default=LOCAL_COVARIATE_DIR,
-                        help="single-band .tif files; missing or empty = regional predictor only")
+                        help="single-band .tif files (default: the shared covariate rasters)")
+    parser.add_argument("--no-local-covariates", action="store_true",
+                        help="use the regional encounter rate as the only covariate")
     parser.add_argument("--output", type=Path, default=OUTPUT_DIR)
     parser.add_argument("--er-band", default=ER_BAND)
     parser.add_argument("--species", nargs="*", default=None)
@@ -69,7 +71,8 @@ def main() -> None:
     density = c.read_call_density(args.call_density, args.chorus)
 
     # Local covariates and the prediction grid
-    local_files = sorted(args.local_covariate_dir.glob("*.tif")) if args.local_covariate_dir.exists() else []
+    local_files = ([] if args.no_local_covariates or not args.local_covariate_dir.exists()
+                   else sorted(args.local_covariate_dir.glob("*.tif")))
     local_names = [path.stem for path in local_files]
     species_list = sorted(args.species or density["species"].unique())
     er_files = {name: args.encounter_rate_dir / f"{c.slugify(name)}_encounter_rate.tif" for name in species_list}

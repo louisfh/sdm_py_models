@@ -10,9 +10,9 @@ Scores are on the logit scale.
 
 Run from the repository root: `.venv/bin/python run.py Call_density` (or `.venv/bin/python Call_density/01_SDM.py`)
 
-## Inputs
-- `1_Input_from_chorus/Chorus_detection_history.csv`: the standard Chorus export (see the top-level README). Its reviewed windows (`confirmed` = 1, `rejected` = 0) are used to fit the calibration; `uncertain` and `unreviewed` windows are calibrated from their score like any other window. `score` is read on the scale set by `CHORUS_SCORE_SCALE` in `01_SDM.py`: `"confidence"` (0 to 1, converted to logit; the Chorus export) or `"logit"`.
-- `1_Input_from_chorus/Unlabelled_scores/*.csv`: logit-scale classifier scores for every window. **Chorus does not export these yet.** The format is an assumption made in this repository; it is described under "`Unlabelled_scores/*.csv`" in the top-level README.
+## Inputs (in the shared `Inputs/` folder)
+- `Inputs/1_Input_from_chorus/Chorus_detection_history.csv`: the standard Chorus export (see the top-level README). Its reviewed windows (`confirmed` = 1, `rejected` = 0) are used to fit the calibration; `uncertain` and `unreviewed` windows are calibrated from their score like any other window. `score` is read on the scale set by `CHORUS_SCORE_SCALE` in `01_SDM.py`: `"confidence"` (0 to 1, converted to logit; the Chorus export) or `"logit"`.
+- `Inputs/1_Input_from_chorus/Unlabelled_scores/*.csv`: logit-scale classifier scores for every window. **Chorus does not export these yet.** The format is an assumption made in this repository; it is described under "`Unlabelled_scores/*.csv`" in the top-level README.
 
 Scores are rounded to 0.01 (logit units) when summing calibrated probabilities.
 

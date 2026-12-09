@@ -1,11 +1,12 @@
 """Template analysis: checks its inputs and writes blank outputs. Fits no model.
 
-Copy this folder to start a new analysis. The layout is the same in every
-analysis folder:
-    1_Input_from_chorus/      files exported from Chorus
-    2_Other_inputs/           other inputs (covariates, reference tables, ...)
-    3_Intermediate_outputs/   written by this script, for checking
-    4_Expected_output/        written by this script, the results
+Copy this folder to start a new analysis. Inputs are shared by all analyses
+and live in the repository's Inputs/ folder; each analysis writes its own outputs:
+    Inputs/1_Input_from_chorus/   files exported from Chorus
+    Inputs/2_Other_inputs/        other inputs (covariates, reference tables, ...)
+    <Analysis>/3_Intermediate_outputs/   written by this script, for checking
+    <Analysis>/4_Expected_output/        written by this script, the results
+The template reads made-up example inputs from Example_inputs/ instead of Inputs/.
 
 Run from the repository root:
     .venv/bin/python Template/01_SDM.py
@@ -20,8 +21,9 @@ from pathlib import Path
 
 # 1. Define input and output paths
 PROJECT_DIR = Path(__file__).resolve().parent
-CHORUS_FILE = PROJECT_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
-OTHER_INPUT_FILE = PROJECT_DIR / "2_Other_inputs" / "Example_other_input.csv"
+INPUTS_DIR = PROJECT_DIR / "Example_inputs"         # a real analysis: PROJECT_DIR.parent / "Inputs"
+CHORUS_FILE = INPUTS_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
+OTHER_INPUT_FILE = INPUTS_DIR / "2_Other_inputs" / "Example_other_input.csv"
 INTERMEDIATE_FILE = PROJECT_DIR / "3_Intermediate_outputs" / "Processed_detection_history.csv"
 OUTPUT_DIR = PROJECT_DIR / "4_Expected_output"
 RESULTS_FILE = OUTPUT_DIR / "CSV" / "results_by_site.csv"

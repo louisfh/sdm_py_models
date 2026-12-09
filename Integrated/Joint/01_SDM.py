@@ -5,7 +5,7 @@ Per species, integrated_rn.stan with both data streams:
     eBird:     P(y_j = 1) = 1 - exp(-lambda_j * r_j),  logit(r_j) = alpha0 + alpha' z(effort_j)
     Acoustics: k_s ~ BetaBinomial(K_s, theta(N_s), phi)
 
-The eBird checklists must already be on this machine, in 2_Other_inputs/eBird/:
+The eBird checklists must already be on this machine, in Inputs/2_Other_inputs/eBird/:
     checklists.parquet    one row per complete, effort-filtered checklist
     observations.parquet  one row per checklist x species detection
 (the format written by CONSERVA_AVES_INTEGRATED/processing_scripts/01_prepare_data.py).
@@ -46,9 +46,9 @@ FITS = {                    # name: (use_ebird, use_acoustic)
 }
 
 PROJECT_DIR = Path(__file__).resolve().parent
-CHORUS_FILE = PROJECT_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
-LOCAL_COVARIATE_DIR = PROJECT_DIR / "2_Other_inputs" / "Raster_covariates"
-EBIRD_DIR = PROJECT_DIR / "2_Other_inputs" / "eBird"
+CHORUS_FILE = c.CHORUS_FILE
+LOCAL_COVARIATE_DIR = c.RASTER_DIR                  # same covariates as Occurrence and Two_stage
+EBIRD_DIR = c.OTHER_INPUTS_DIR / "eBird"
 OUTPUT_DIR = PROJECT_DIR / "4_Expected_output"
 
 CHECKLIST_COLUMNS = ["checklist_id", "latitude", "longitude", "year", "day_of_year", "hours_of_day",

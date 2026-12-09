@@ -81,9 +81,10 @@ PPC_BOUNDS = (0.05, 0.95)
 
 # 2. Define input and output paths
 PROJECT_DIR = Path(__file__).resolve().parent
+INPUTS_DIR = PROJECT_DIR.parent / "Inputs"          # shared by all analyses
 INTERMEDIATE_DIR = PROJECT_DIR / "3_Intermediate_outputs"
-CHORUS_INPUT_DIR = PROJECT_DIR / "1_Input_from_chorus"
-RASTER_DIR = PROJECT_DIR / "2_Other_inputs" / "Raster_covariates"
+CHORUS_INPUT_DIR = INPUTS_DIR / "1_Input_from_chorus"
+RASTER_DIR = INPUTS_DIR / "2_Other_inputs" / "Raster_covariates"
 
 COVARIATES_FILE = INTERMEDIATE_DIR / "Processed_covariates.csv"
 DETECTIONS_FILE = INTERMEDIATE_DIR / "Processed_detection_history.csv"
@@ -317,7 +318,7 @@ def safe_name(name: str) -> str:
 
 def main() -> None:
     # 4. Discover covariate rasters and validate source files
-    # Every single-band .tif in 2_Other_inputs/Raster_covariates is a covariate.
+    # Every single-band .tif in Inputs/2_Other_inputs/Raster_covariates is a covariate.
     # The file name (without .tif) becomes the covariate name, the column name in
     # Processed_covariates.csv, and the term name in the model output.
     covariate_files = sorted(p for p in RASTER_DIR.glob("*") if p.suffix.lower() == ".tif")
@@ -624,7 +625,7 @@ def main() -> None:
                     "scaling": pd.DataFrame({"covariate": covariate_names, "model_name": covariate_names,
                                              "mean": centers, "sd": scales}),
                     "normalization_population": "detection sites across both projects",
-                    "raster_sources": [f"2_Other_inputs/Raster_covariates/{covariate_rasters[c].name}"
+                    "raster_sources": [f"Inputs/2_Other_inputs/Raster_covariates/{covariate_rasters[c].name}"
                                        for c in covariate_names],
                 },
                 "model": None, "raster": None, "predictions": None,
@@ -632,7 +633,7 @@ def main() -> None:
                     "ARU_coordinates": f"3_Intermediate_outputs/{ARU_COORDINATES_FILE.name}",
                     "site_covariates": f"3_Intermediate_outputs/{COVARIATES_FILE.name}",
                     "detection_history": f"3_Intermediate_outputs/{DETECTIONS_FILE.name}",
-                    "chorus": f"1_Input_from_chorus/{CHORUS_FILE.name}",
+                    "chorus": f"Inputs/1_Input_from_chorus/{CHORUS_FILE.name}",
                 },
                 "runtime": runtime,
             }

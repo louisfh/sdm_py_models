@@ -26,6 +26,10 @@ LAYERS = ["mean", "sd", "lower_95", "upper_95"]
 INTEGRATED_DIR = Path(__file__).resolve().parent
 STAN_FILE = INTEGRATED_DIR / "integrated_rn.stan"
 CALL_DENSITY_FILE = INTEGRATED_DIR.parent / "Call_density" / "4_Expected_output" / "CSV" / "call_density_by_point.csv"
+INPUTS_DIR = INTEGRATED_DIR.parent / "Inputs"       # shared by all analyses
+CHORUS_FILE = INPUTS_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
+OTHER_INPUTS_DIR = INPUTS_DIR / "2_Other_inputs"
+RASTER_DIR = OTHER_INPUTS_DIR / "Raster_covariates"
 
 
 def fail(message: str) -> None:

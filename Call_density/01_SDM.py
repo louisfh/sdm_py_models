@@ -78,8 +78,9 @@ SCORE_ROUNDING = 0.01
 SCORE_TOLERANCE = 0.01
 
 PROJECT_DIR = Path(__file__).resolve().parent
-CHORUS_FILE = PROJECT_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
-SCORES_DIR = PROJECT_DIR / "1_Input_from_chorus" / "Unlabelled_scores"
+INPUTS_DIR = PROJECT_DIR.parent / "Inputs"          # shared by all analyses
+CHORUS_FILE = INPUTS_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
+SCORES_DIR = INPUTS_DIR / "1_Input_from_chorus" / "Unlabelled_scores"
 OUTPUT_DIR = PROJECT_DIR / "4_Expected_output"
 CSV_DIR = OUTPUT_DIR / "CSV"
 NETCDF_DIR = OUTPUT_DIR / "NETCDF"

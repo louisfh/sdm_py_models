@@ -14,9 +14,9 @@ Uncertainty comes from 1,000 beta-distributed draws of each call density, using 
 Run from the repository root: `.venv/bin/python run.py BFI` (or `.venv/bin/python BFI/01_SDM.py`)
 
 ## Inputs
-- `../Call_density/4_Expected_output/CSV/call_density_by_point.csv`: columns `species`, `point`, `call_density_mean`, `call_density_sd`, and optionally `deployment` (default `all`)
-- `2_Other_inputs/species.csv`: `scientific_name_avilist`, `actual_or_imputed_ccs_max`, `func_spec_id`
-- `2_Other_inputs/areas.csv` (optional): `point`, `area`. Without it, all points are in one area, `all`.
+- `Call_density/4_Expected_output/CSV/call_density_by_point.csv` (output of `Call_density/`, so run that first): columns `species`, `point`, `call_density_mean`, `call_density_sd`, and optionally `deployment` (default `all`)
+- `Inputs/2_Other_inputs/species.csv`: `scientific_name_avilist`, `actual_or_imputed_ccs_max`, `func_spec_id`
+- `Inputs/2_Other_inputs/areas.csv` (optional): `point`, `area`. Without it, all points are in one area, `all`.
 
 ## Outputs (`4_Expected_output/CSV/`)
 - `bfi_by_site.csv`: BFI, conservation sum and functional diversity per deployment and point (mean, 95% interval)

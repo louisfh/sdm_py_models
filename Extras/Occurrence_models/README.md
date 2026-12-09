@@ -12,9 +12,9 @@ The input handling, covariate standardisation, diagnostics and output layout are
 
 Run from the repository root: `.venv/bin/python run.py Extras/Occurrence_models` (or `.venv/bin/python Extras/Occurrence_models/01_SDM.py`)
 
-## Inputs
-- `1_Input_from_chorus/Chorus_detection_history.csv` (confirmed = 1, rejected / uncertain = 0, unreviewed = missing): the same file as `Occurrence/` uses
-- Covariate rasters: read from `Occurrence/2_Other_inputs/Raster_covariates/*.tif`, so both folders use the same covariates
+## Inputs (in the shared `Inputs/` folder)
+- `Inputs/1_Input_from_chorus/Chorus_detection_history.csv` (confirmed = 1, rejected / uncertain = 0, unreviewed = missing): the same file as `Occurrence/` uses
+- `Inputs/2_Other_inputs/Raster_covariates/*.tif`: the same covariates as `Occurrence/`
 
 ## Outputs (`4_Expected_output/`)
 - `Covariates/`: raw and standardized covariate rasters and table

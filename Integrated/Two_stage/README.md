@@ -12,13 +12,13 @@ How the regional predictor enters:
 - A covariate that is constant across the sites is dropped and listed in `dropped_covariates`. Typically this is an encounter rate at the floor at every site, meaning the regional model says the species is absent. The species is still fitted on its local covariates. These are the cases where acoustics tests the regional model.
 - Stage 1 is treated as known: its uncertainty is not propagated.
 
-Run from the repository root: `.venv/bin/python run.py Integrated/Two_stage` (or `.venv/bin/python Integrated/Two_stage/01_SDM.py`). Paths can be overridden with `--call-density`, `--chorus`, `--encounter-rate-dir`, `--local-covariate-dir`, `--output`, `--er-band` and `--species`.
+Run from the repository root: `.venv/bin/python run.py Integrated/Two_stage` (or `.venv/bin/python Integrated/Two_stage/01_SDM.py`). Paths can be overridden with `--call-density`, `--chorus`, `--encounter-rate-dir`, `--local-covariate-dir`, `--output`, `--er-band` and `--species`; `--no-local-covariates` fits the regional encounter rate alone.
 
 ## Inputs
-- `Call_density/4_Expected_output/CSV/call_density_by_point.csv` (from the repository root): `species`, `point`, `total_windows` (K), `expected_calls_mean` (rounded to k)
-- `1_Input_from_chorus/Chorus_detection_history.csv`: site coordinates (`location_name`, `latitude`, `longitude`)
-- `2_Other_inputs/Encounter_rate/*.tif`: stage 1 rasters, in any CRS
-- `2_Other_inputs/Raster_covariates/*.tif` (optional): single-band local covariates. The first one (alphabetically) sets the prediction grid. Without any, the grid is the stage 1 raster's own grid, cropped to the sites plus `BUFFER_KM`.
+- `Call_density/4_Expected_output/CSV/call_density_by_point.csv` (output of `Call_density/`, so run that first): `species`, `point`, `total_windows` (K), `expected_calls_mean` (rounded to k)
+- `Inputs/1_Input_from_chorus/Chorus_detection_history.csv`: site coordinates (`location_name`, `latitude`, `longitude`)
+- `Inputs/2_Other_inputs/Encounter_rate/*.tif`: stage 1 rasters, in any CRS
+- `Inputs/2_Other_inputs/Raster_covariates/*.tif`: the shared covariate rasters, used as local covariates by default. The first one (alphabetically) sets the prediction grid. With `--no-local-covariates` (or no rasters), the grid is the stage 1 raster's own grid, cropped to the sites plus `BUFFER_KM`.
 
 ## Outputs (`4_Expected_output/`)
 - `CSV/model_status.csv`: per species: status, sites, sites with calls, sites at the floor, dropped covariates, `eps`, `N_max`, divergences, R-hat and ESS

@@ -4,12 +4,14 @@ Every analysis folder has exactly one main script, 01_SDM.py. This finds them an
 runs the ones asked for, from the repository root, with the same Python.
 
     .venv/bin/python run.py --list
+    .venv/bin/python run.py all                    # every in-scope analysis, in dependency order
     .venv/bin/python run.py Occurrence
     .venv/bin/python run.py Call_density BFI       # in that order; stops at the first failure
     .venv/bin/python run.py Joint                  # short name, if it is unique (= Integrated/Joint)
     .venv/bin/python run.py Integrated/Joint -- --species "Ortalis columbiana"
 
-Arguments after -- are passed to the script (one folder only).
+Arguments after -- are passed to the script (one folder only). Every analysis
+reads its inputs from the shared Inputs/ folder (see README.md).
 """
 
 from __future__ import annotations
@@ -23,6 +25,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SCRIPT = "01_SDM.py"
 SKIP = {".venv", ".git", "__pycache__"}
+
+# In-scope analyses in dependency order, run by `run.py all`. Call_density comes
+# first because BFI and both Integrated analyses read its output. Template and
+# Extras/ are not part of the pipeline. Keep this in step with the pipeline
+# table in README.md.
+PIPELINE = ["Call_density", "Occurrence", "BFI", "Integrated/Two_stage", "Integrated/Joint"]
 
 
 def analyses() -> dict[str, Path]:
@@ -55,8 +63,11 @@ def main() -> None:
         split = argv.index("--")
         argv, extra = argv[:split], argv[split + 1:]
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog="Arguments after -- go to the script.")
-    parser.add_argument("folders", nargs="*", help="analysis folders, e.g. Occurrence or Integrated/Joint")
+    parser.add_argument("folders", nargs="*",
+                        help="analysis folders, e.g. Occurrence or Integrated/Joint, or 'all' for the pipeline")
     parser.add_argument("--list", action="store_true", help="list the analysis folders and exit")
+    parser.add_argument("--keep-going", action="store_true",
+                        help="carry on after a failure and list the failures at the end")
     args = parser.parse_args(argv)
 
     found = analyses()
@@ -64,20 +75,29 @@ def main() -> None:
         print("Analyses (folders with a " + SCRIPT + "):")
         for name in found:
             print("  " + name)
+        print("Pipeline order (run.py all): " + " -> ".join(PIPELINE))
         if not args.folders and not args.list:
             print(f"\nUsage: {Path(sys.executable).name} run.py <folder> [<folder> ...] [-- script arguments]")
         return
-    if extra and len(args.folders) > 1:
-        sys.exit("Error: arguments after -- can only be given with one folder.")
 
-    for name in [resolve(folder, found) for folder in args.folders]:
+    folders = [name for folder in args.folders for name in (PIPELINE if folder.lower() == "all" else [folder])]
+    if extra and len(folders) > 1:
+        sys.exit("Error: arguments after -- can only be given with one folder.")
+    failed = []
+    for name in [resolve(folder, found) for folder in folders]:
         command = [sys.executable, str(found[name].relative_to(ROOT)), *extra]
         print(f"=== {name}: {' '.join(command[1:])}", flush=True)
         start = time.time()
         code = subprocess.call(command, cwd=ROOT)
         if code != 0:
-            sys.exit(f"=== {name} failed (exit code {code})")
+            print(f"=== {name} failed (exit code {code})", flush=True)
+            failed.append(name)
+            if not args.keep_going:
+                sys.exit(1)
+            continue
         print(f"=== {name} done in {time.time() - start:.0f} s", flush=True)
+    if failed:
+        sys.exit("Failed: " + ", ".join(failed))
 
 
 if __name__ == "__main__":
