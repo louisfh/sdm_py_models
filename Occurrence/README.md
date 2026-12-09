@@ -1,6 +1,6 @@
 # Occurrence
 
-Modelled species occurrence (technical scope, Section 3.1): a Bayesian logistic regression per species (PyMC), projected over the covariate rasters.
+Modelled species occurrence (technical scope, Section 3.1): a Bayesian logistic regression per species, written in Stan (`logistic.stan`) and sampled with cmdstanpy, projected over the covariate rasters. It needs CmdStan installed (see Setup in the top-level README).
 
 - Logistic: y_i ~ Bernoulli(p_i), logit(p_i) = X_i beta, one row per site; y_i = naive occupancy (1 if detected on any visit, else 0). Sites with no observed visits are left out.
 - Priors: logistic(0, 1) on the intercept and every coefficient

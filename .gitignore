@@ -27,9 +27,10 @@ __pycache__/
 !Inputs/2_Other_inputs/Raster_covariates/
 !Inputs/2_Other_inputs/Raster_covariates/*.tif
 
-# Compiled Stan models
+# Compiled Stan models (CmdStan builds them next to the .stan file)
 Integrated/integrated_rn
-Integrated/*.hpp
+Occurrence/logistic
+**/*.hpp
 
 # EXAMPLE files are tracked
 !EXAMPLE/1_Input_from_chorus/*

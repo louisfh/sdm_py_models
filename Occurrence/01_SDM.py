@@ -3,7 +3,8 @@
 Per species, a Bayesian logistic regression on naive occupancy, one row per
 site: y_i = 1 if the species was detected on any visit, else 0;
 y_i ~ Bernoulli(p_i), logit(p_i) = alpha + X_i beta, with logistic(0, 1)
-priors on the intercept and every coefficient (PyMC). The model is also
+priors on the intercept and every coefficient. The model is written in Stan
+(logistic.stan) and sampled with cmdstanpy (needs CmdStan installed). It is also
 projected over every raster cell with complete covariates.
 
 The occupancy and beta-binomial models that used to sit alongside it are not
@@ -16,7 +17,6 @@ Run from the repository root:
 from __future__ import annotations
 
 import json
-import logging
 import os
 import platform
 import re
@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 # 1. Load packages
-REQUIRED_PACKAGES = ["numpy", "pandas", "pymc", "arviz", "rasterio", "netCDF4"]
+REQUIRED_PACKAGES = ["numpy", "pandas", "cmdstanpy", "arviz", "rasterio", "netCDF4"]
 _missing = []
 for _package in REQUIRED_PACKAGES:
     try:
@@ -41,14 +41,15 @@ if _missing:
     )
 
 import arviz as az
+import cmdstanpy
 import numpy as np
 import pandas as pd
-import pymc as pm
 import rasterio
+from cmdstanpy import CmdStanModel
 from rasterio.warp import Resampling, reproject, transform as transform_points
 from scipy import stats
 
-logging.getLogger("pymc").setLevel(logging.ERROR)
+cmdstanpy.disable_logging()
 
 
 # MCMC settings
@@ -57,6 +58,7 @@ MCMC_TUNE = 500             # warmup draws per chain
 MCMC_DRAWS = 500            # kept draws per chain
 MCMC_CORES = min(MCMC_CHAINS, os.cpu_count() or 1)
 MCMC_SEED = 2026
+MAX_TREEDEPTH = 10          # NUTS maximum tree depth (the Stan default)
 
 # Convergence: a fit counts as converged only if every coefficient has
 # Rhat < RHAT_THRESHOLD and bulk and tail ESS >= ESS_THRESHOLD, and the sampler
@@ -81,6 +83,7 @@ PPC_BOUNDS = (0.05, 0.95)
 
 # 2. Define input and output paths
 PROJECT_DIR = Path(__file__).resolve().parent
+STAN_FILE = PROJECT_DIR / "logistic.stan"
 INPUTS_DIR = PROJECT_DIR.parent / "Inputs"          # shared by all analyses
 INTERMEDIATE_DIR = PROJECT_DIR / "3_Intermediate_outputs"
 CHORUS_INPUT_DIR = INPUTS_DIR / "1_Input_from_chorus"
@@ -122,8 +125,8 @@ def naive_occupancy(response: np.ndarray) -> dict:
     }
 
 
-def logistic_model(response: np.ndarray, covariates: np.ndarray) -> pm.Model:
-    """y_i ~ Bernoulli(p_i), logit(p_i) = alpha + X_i beta, one row per site.
+def logistic_data(response: np.ndarray, covariates: np.ndarray) -> dict:
+    """Data for logistic.stan: y_i ~ Bernoulli(p_i), logit(p_i) = alpha + X_i beta, one row per site.
 
     y_i = max over observed visits (naive occupancy). Sites with no observed
     visits are left out.
@@ -131,23 +134,19 @@ def logistic_model(response: np.ndarray, covariates: np.ndarray) -> pm.Model:
     surveyed = (~np.isnan(response)).sum(axis=1) > 0
     y = (np.nansum(response == 1, axis=1) > 0)[surveyed].astype(int)
     X = covariates[surveyed]
-    with pm.Model() as model:
-        intercept = pm.Logistic("intercept", mu=0, s=1)
-        beta = pm.Logistic("beta", mu=0, s=1, shape=X.shape[1])
-        pm.Bernoulli("y", logit_p=intercept + pm.math.dot(X, beta), observed=y)
-    return model
+    return {"N": len(y), "P": X.shape[1], "X": X, "y": y}
 
 
-def sample(model: pm.Model):
-    """Sample a model, keeping warnings and turning errors into a message."""
+def sample(model: CmdStanModel, data: dict):
+    """Sample with Stan (NUTS) and return ArviZ data, warnings and any error message."""
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         try:
-            with model:
-                idata = pm.sample(
-                    draws=MCMC_DRAWS, tune=MCMC_TUNE, chains=MCMC_CHAINS, cores=MCMC_CORES,
-                    random_seed=MCMC_SEED, progressbar=False, compute_convergence_checks=False,
-                )
+            fit = model.sample(
+                data=data, chains=MCMC_CHAINS, parallel_chains=MCMC_CORES, iter_warmup=MCMC_TUNE,
+                iter_sampling=MCMC_DRAWS, seed=MCMC_SEED, max_treedepth=MAX_TREEDEPTH, show_progress=False,
+            )
+            idata = az.from_cmdstanpy(fit)
             error = None
         except Exception as exception:  # report and carry on with other species
             idata, error = None, f"{type(exception).__name__}: {exception}"
@@ -216,7 +215,8 @@ def sampler_stat(idata, *names: str) -> np.ndarray | None:
 
 
 def mcmc_diagnostics(idata, parameters: pd.DataFrame) -> dict:
-    tree_depth_hits = sampler_stat(idata, "reached_max_treedepth", "reaching_max_treedepth")
+    tree_depth = sampler_stat(idata, "tree_depth")   # Stan reports the depth, not whether it hit the maximum
+    tree_depth_hits = tree_depth >= MAX_TREEDEPTH if tree_depth is not None else None
     bfmi = np.asarray(az.bfmi(idata)["energy"].values) if sampler_stat(idata, "energy") is not None else None
     diagnostics = {
         "max_rhat": float(parameters["rhat"].max()),
@@ -574,9 +574,11 @@ def main() -> None:
     site_tables = {name: [] for name in model_definitions}
     parameter_tables = {name: [] for name in model_definitions}
     detection_records = detections.groupby("species").size()
+    stan_model = CmdStanModel(stan_file=STAN_FILE)   # compiled on first use, then reused
     runtime = {
         "python_version": platform.python_version(),
-        "pymc_version": pm.__version__,
+        "cmdstanpy_version": cmdstanpy.__version__,
+        "cmdstan_version": ".".join(map(str, cmdstanpy.cmdstan_version() or ())),
         "arviz_version": az.__version__,
         "numpy_version": np.__version__,
     }
@@ -641,7 +643,7 @@ def main() -> None:
             if counts["positive_detections"] == 0:
                 summary["status"] = "skipped_no_detections"
             else:
-                idata, fit_warnings, error = sample(logistic_model(response, project_covariates))
+                idata, fit_warnings, error = sample(stan_model, logistic_data(response, project_covariates))
                 if idata is None:
                     summary["fit_error"] = error
                     summary["status"] = f"failed: {error}"
@@ -696,8 +698,9 @@ def main() -> None:
                         "formula": definition["formula"],
                         "priors": priors,
                         "coefficient_scale": "logit (covariates standardized)",
-                        "mcmc": {"chains": MCMC_CHAINS, "tune": MCMC_TUNE, "draws": MCMC_DRAWS,
-                                 "seed": MCMC_SEED, "posterior_draws": len(coefficient_draws)},
+                        "mcmc": {"sampler": "Stan NUTS (cmdstanpy)", "chains": MCMC_CHAINS, "tune": MCMC_TUNE,
+                                 "draws": MCMC_DRAWS, "max_treedepth": MAX_TREEDEPTH, "seed": MCMC_SEED,
+                                 "posterior_draws": len(coefficient_draws)},
                         "diagnostics": {**diagnostics, "rhat_threshold": RHAT_THRESHOLD,
                                         "ess_threshold": ESS_THRESHOLD, "bfmi_threshold": BFMI_THRESHOLD,
                                         "overlap_threshold": OVERLAP_THRESHOLD},

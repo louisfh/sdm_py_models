@@ -1,10 +1,10 @@
-# Python dependencies for Occurrence/01_SDM.py (tested with Python 3.12)
+# Python dependencies for every analysis (tested with Python 3.12)
 numpy>=2.0
 pandas>=2.2
-pymc>=5.20
-arviz>=0.20
+pymc>=6.0        # Call_density/ and Extras/Occurrence_models/
+arviz>=1.0       # the diagnostics use the ArviZ 1.x API
 rasterio>=1.4
 netCDF4>=1.7
 scipy>=1.13
 pyarrow>=15
-cmdstanpy>=1.2   # Integrated/ (Two_stage, Joint; also needs CmdStan: python -c "import cmdstanpy; cmdstanpy.install_cmdstan()")
+cmdstanpy>=1.2   # Occurrence/ and Integrated/ (also needs CmdStan: python -c "import cmdstanpy; cmdstanpy.install_cmdstan()")

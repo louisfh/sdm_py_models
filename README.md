@@ -158,5 +158,8 @@ Environmental covariates, shared by Occurrence, Integrated/Joint, Integrated/Two
 ```bash
 uv venv .venv --python 3.12
 uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python -c "import cmdstanpy; cmdstanpy.install_cmdstan()"
 .venv/bin/python run.py Occurrence
 ```
+
+The third line installs CmdStan, which Occurrence and Integrated use to run their Stan models. It downloads and compiles CmdStan (a few minutes) and needs a C++ toolchain: Xcode Command Line Tools on macOS, `make` and `g++` on Linux. Each Stan model is compiled the first time it runs (about a minute) and reused after that.
