@@ -2,8 +2,8 @@
   "analysis": "Template",
   "status": "template_no_model",
   "inputs": [
-    "Example_inputs/1_Input_from_chorus/Chorus_detection_history.csv",
-    "Example_inputs/2_Other_inputs/Example_other_input.csv"
+    "1_Input_from_chorus/Chorus_detection_history.csv",
+    "2_Other_inputs/Example_other_input.csv"
   ],
   "outputs": [
     "3_Intermediate_outputs/Processed_detection_history.csv",

@@ -4,14 +4,14 @@ An example analysis folder. `01_SDM.py` fits no model: it checks that its inputs
 
 Run from the repository root: `.venv/bin/python run.py Template` (or `.venv/bin/python Template/01_SDM.py`)
 
-A real analysis reads its inputs from the shared `Inputs/` folder at the repository root and writes only to its own folder. The template instead reads made-up inputs from `Example_inputs/`, laid out the same way as `Inputs/`. All its files are tracked in git so the example is complete; a real analysis stores only its code and README, and only has the output folders it uses.
+A real analysis reads its inputs from the shared `Inputs/` folder at the repository root and writes only to its own folder. The template instead keeps made-up inputs in its own `1_Input_from_chorus/` and `2_Other_inputs/` folders, laid out the same way as `Inputs/`. All its files are tracked in git so the example is complete; a real analysis stores only its code and README, and only has the output folders it uses.
 
 ## Directories
 
 | Directory | Contains | Example here |
 |---|---|---|
-| `Example_inputs/1_Input_from_chorus/` (real analyses: `Inputs/1_Input_from_chorus/`) | Files exported from Chorus, unchanged | `Chorus_detection_history.csv`: three made-up rows with the real Chorus columns (see the top-level README) |
-| `Example_inputs/2_Other_inputs/` (real analyses: `Inputs/2_Other_inputs/`) | Inputs from anywhere else: covariate rasters, reference tables, lookup files | `Example_other_input.csv`: one made-up species reference row |
+| `1_Input_from_chorus/` (real analyses: `Inputs/1_Input_from_chorus/`) | Files exported from Chorus, unchanged | `Chorus_detection_history.csv`: three made-up rows with the real Chorus columns (see the top-level README) |
+| `2_Other_inputs/` (real analyses: `Inputs/2_Other_inputs/`) | Inputs from anywhere else: covariate rasters, reference tables, lookup files | `Example_other_input.csv`: one made-up species reference row |
 | `3_Intermediate_outputs/` | Files the script writes along the way, kept for checking | `Processed_detection_history.csv`: header only |
 | `4_Expected_output/` | The results, one subfolder per format (`CSV/`, `JSON/`, `GEOTIFF/`, `NETCDF/`) | `CSV/results_by_site.csv` (header only), `JSON/run_summary.json` |
 

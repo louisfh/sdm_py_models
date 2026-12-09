@@ -6,7 +6,8 @@ and live in the repository's Inputs/ folder; each analysis writes its own output
     Inputs/2_Other_inputs/        other inputs (covariates, reference tables, ...)
     <Analysis>/3_Intermediate_outputs/   written by this script, for checking
     <Analysis>/4_Expected_output/        written by this script, the results
-The template reads made-up example inputs from Example_inputs/ instead of Inputs/.
+The template keeps made-up example inputs in its own 1_Input_from_chorus/ and
+2_Other_inputs/ folders instead of reading Inputs/.
 
 Run from the repository root:
     .venv/bin/python Template/01_SDM.py
@@ -21,7 +22,7 @@ from pathlib import Path
 
 # 1. Define input and output paths
 PROJECT_DIR = Path(__file__).resolve().parent
-INPUTS_DIR = PROJECT_DIR / "Example_inputs"         # a real analysis: PROJECT_DIR.parent / "Inputs"
+INPUTS_DIR = PROJECT_DIR                            # a real analysis: PROJECT_DIR.parent / "Inputs"
 CHORUS_FILE = INPUTS_DIR / "1_Input_from_chorus" / "Chorus_detection_history.csv"
 OTHER_INPUT_FILE = INPUTS_DIR / "2_Other_inputs" / "Example_other_input.csv"
 INTERMEDIATE_FILE = PROJECT_DIR / "3_Intermediate_outputs" / "Processed_detection_history.csv"

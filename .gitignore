@@ -32,7 +32,7 @@ Integrated/integrated_rn
 Integrated/*.hpp
 
 # Template example files are tracked
-!Template/Example_inputs/1_Input_from_chorus/*
-!Template/Example_inputs/2_Other_inputs/*
+!Template/1_Input_from_chorus/*
+!Template/2_Other_inputs/*
 !Template/3_Intermediate_outputs/*
 !Template/4_Expected_output/*

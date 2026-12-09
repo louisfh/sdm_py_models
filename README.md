@@ -63,7 +63,7 @@ Inputs/                      shared inputs (see above)
   4_Expected_output/         written by the script: the results
 ```
 
-`Template/` is the exception: it is a complete example, with made-up inputs in `Template/Example_inputs/` (laid out like `Inputs/`) and example outputs, all tracked in git. Copy it to start a new analysis.
+`Template/` is the exception: it is a complete example, with made-up inputs in its own `1_Input_from_chorus/` and `2_Other_inputs/` (laid out like `Inputs/`) and example outputs, all tracked in git. Copy it to start a new analysis.
 
 Run analyses from the repository root with the runner, which finds every `01_SDM.py`:
 
