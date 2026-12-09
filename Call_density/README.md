@@ -4,7 +4,7 @@ Call density per species and point from classifier scores and review labels.
 
 Scores are on the logit scale.
 
-1. Bayesian Platt scaling on the reviewed windows at each point, with a separate (a, b) per species and point: logit(p) = a + b * score; a, b ~ Normal(0, 2.5); confirmed = 1, rejected = 0
+1. Bayesian Platt scaling fitted to the reviewed clips at each point, with a separate slope and intercept fitted per species and point: logit(p) = a + b * score; a, b ~ Normal(0, 2.5); confirmed = 1, rejected = 0
 2. Calibrate every unreviewed window at the point with the posterior of that point's (a, b). Points without labelled windows are not calibrated.
 3. Call density at a point = (sum of labels + sum of calibrated probabilities) / number of windows, per posterior draw
 
