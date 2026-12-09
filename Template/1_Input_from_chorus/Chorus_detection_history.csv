@@ -1,0 +1,4 @@
+scientific_name,common_name,model_class,location_name,latitude,longitude,filename,recording_datetime,detection_start_seconds,detection_end_seconds,detection_method,model_name,model_version,score,review_status,reviewer,license
+Example species,Example Bird,example_class,Example_1,4.0000,-76.0000,EXAMPLE_20250101_060000.WAV,2025-01-01T06:00:00,12,15,classifier,example_model,1.0,0.91,confirmed,AB,CC-BY-4.0
+Example species,Example Bird,example_class,Example_1,4.0000,-76.0000,EXAMPLE_20250101_060000.WAV,2025-01-01T06:00:00,30,33,classifier,example_model,1.0,0.42,rejected,AB,CC-BY-4.0
+Example species,Example Bird,example_class,Example_2,4.0100,-76.0100,EXAMPLE_20250102_060000.WAV,2025-01-02T06:00:00,3,6,classifier,example_model,1.0,0.65,,,CC-BY-4.0

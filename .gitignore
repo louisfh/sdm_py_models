@@ -31,3 +31,9 @@ __pycache__/
 # Compiled Stan models
 Integrated/integrated_rn
 Integrated/*.hpp
+
+# Template example files are tracked
+!Template/1_Input_from_chorus/*
+!Template/2_Other_inputs/*
+!Template/3_Intermediate_outputs/*
+!Template/4_Expected_output/*

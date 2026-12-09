@@ -6,16 +6,21 @@ Each top-level directory is one type of analysis:
 
 - `Occurrence/`: occupancy, logistic regression and beta-binomial regression models per species, projected over raster covariates
 - `Call_density/`: call density per species and point from classifier scores and review labels
+- `Integrated/`: eBird + acoustics Royle-Nichols model in Stan, and a two-stage pipeline (regional eBird encounter rate as a covariate for a local acoustic model)
+- `BFI/`: Bird-Friendliness Index per site and area, from call density, conservation scores and functional groups
 - `Point-level/`: no code yet
 - `Richness/`: no code yet
+- `Template/`: an example analysis that fits nothing and writes blank outputs, showing what each directory contains. Copy it to start a new analysis.
 
 ## Directory structure
 
-Each analysis directory has the same layout. Data folders are not tracked in git, except `Occurrence/2_Other_inputs/Raster_covariates`.
+Each analysis directory has the same layout. Data folders are not tracked in git, except `Occurrence/2_Other_inputs/Raster_covariates` and the example files in `Template/`.
+
+Each directory has one main script, `01_<name>.py`, run from the repository root: `01_SDM.py` in `Occurrence/`, `Call_density/` and `Template/`, `01_BFI.py` in `BFI/` and `01_two_stage.py` in `Integrated/`.
 
 ```
 <Analysis>/
-  01_SDM.py
+  01_<name>.py              the analysis script
   README.md
   1_Input_from_chorus/      files exported from Chorus
   2_Other_inputs/           other inputs (e.g. Raster_covariates/*.tif for Occurrence)
