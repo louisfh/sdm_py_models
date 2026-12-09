@@ -51,18 +51,18 @@ All of the input files should be in this directory. Only the covariate rasters a
 
 ## Directory structure and running
 
-Each analysis folder has exactly one main script, `01_SDM.py` (whatever the analysis is), and a README. The script creates its output folders when it runs; they are not stored in git.
+Each analysis folder contains one main script, `01_SDM.py` and a README. The script creates its output folders when it runs, but they follow the below pattern:
 
 ```
 Inputs/                      shared inputs (see above)
 <Analysis>/
   01_SDM.py                  the analysis script (the only one run.py looks for)
   README.md
-  3_Intermediate_outputs/    written by the script, if it has intermediate files
+  3_Intermediate_outputs/    written by the script, if it produces intermediate files
   4_Expected_output/         written by the script: the results
 ```
 
-`EXAMPLE/` is the exception: it is a complete example, with made-up inputs in its own `1_Input_from_chorus/` and `2_Other_inputs/` (laid out like `Inputs/`) and example outputs, all tracked in git. Copy it to start a new analysis.
+`EXAMPLE/` is a complete example with made-up inputs in its own `1_Input_from_chorus/` and `2_Other_inputs/` (laid out like `Inputs/`) and example outputs. Copy it to start a new analysis.
 
 Run analyses from the repository root with the runner, which finds every `01_SDM.py`:
 
@@ -74,16 +74,13 @@ Run analyses from the repository root with the runner, which finds every `01_SDM
 .venv/bin/python run.py Integrated/Joint -- --species "Ortalis columbiana"   # after -- : passed to the script
 ```
 
-A unique last folder name also works (`run.py Joint`). Running a script directly (`.venv/bin/python Occurrence/01_SDM.py`) does the same.
-
 ## Inputs/1_Input_from_chorus
 
-Two kinds of input come from Chorus. **Only the first is exported by Chorus today.**
+Two kinds of input are expected to come from chorus, the labeled and unlabeled clip scores. **Unlabeled scores are not currently exported by chorus**
 
 ### `Chorus_detection_history.csv`: standard Chorus export
 
-One row per classifier detection window, reviewed or not, in the standard Chorus export format:
-
+I used the current format. Feel free to change it (for example there is already a feature request from Jorge I believe to have the labeling strategy clearly included). Please do not consider this a restriction, so long as the same information is still available in any new format.
 ```csv
 scientific_name,common_name,model_class,location_name,latitude,longitude,filename,recording_datetime,detection_start_seconds,detection_end_seconds,detection_method,model_name,model_version,score,review_status,reviewer,license
 Galbula ruficauda,Rufous-tailed Jacamar,Galbula ruficauda,Point_1,9.93399,-75.11408,2MM19459_20251002_083000.flac,2025-10-02T08:30:00,10,15,classifier,perch,2.0,0.20009843674186814,unreviewed,,
@@ -105,28 +102,16 @@ Leptotila verreauxi,White-tipped Dove,Leptotila verreauxi,Point_2,9.9339,-75.133
 | `score` | classifier score, 0 to 1 |
 | `review_status` | `confirmed`, `rejected`, `uncertain` or `unreviewed` (empty is also read as unreviewed) |
 | `reviewer` | reviewer name; empty if unreviewed |
-| `license` | licence; may be empty |
 
-Columns each analysis reads (others are ignored):
-
-| Analysis | Columns |
-|---|---|
-| `Occurrence/`, `Extras/Occurrence_models/` | `scientific_name`, `location_name`, `latitude`, `longitude`, `recording_datetime`, `filename`, `detection_start_seconds`, `detection_end_seconds`, `review_status` |
-| `Call_density/` | `scientific_name`, `location_name`, `filename`, `detection_start_seconds`, `score`, `review_status` |
-| `Integrated/Two_stage/` | `location_name`, `latitude`, `longitude` |
-| `Integrated/Joint/` | `location_name`, `latitude`, `longitude`, `recording_datetime` |
-| `BFI/` | none (reads the Call_density output) |
-
-**Known limitation:** `Occurrence/` and `Call_density/` still expect the pilot's point names, `<project>_<site>` with project `Calima` or `San_Carlos` (e.g. `Calima_14`). They do not yet accept other point names such as `Point_1`.
 
 ### `Unlabelled_scores/*.csv`: NOT exported by Chorus (assumed format)
 
-Call density (technical scope, Section 3.2) needs the classifier score of **every** window, not only the windows in the Chorus export. **Chorus does not export these scores yet.** Until it does, `Call_density/` expects them in the format below. This format is an assumption made in this repository, not a Chorus format. It follows the score files from the Calima and San Carlos pilot.
+Call density (technical scope, Section 3.2) needs the classifier score of **every** window, not only the windows of the labeled clips. **Chorus doesn't export these yet.** I've just assumed a format below for them. 
 
 Files go in `Inputs/1_Input_from_chorus/Unlabelled_scores/`:
 - One CSV per species (any name ending in `.csv`, e.g. `<Species>_<project>.csv`)
 - One row for every window of every recording, with no windows left out, including windows that also appear in `Chorus_detection_history.csv`. The number of windows at a point is the number of rows for that point.
-- The same window grid as the Chorus export: a window is matched to `Chorus_detection_history.csv` on file name and start time, so `Start (s)` must equal `detection_start_seconds` exactly, and the window length must be the same (5 s in the current export)
+- The same window grid as the Chorus export: a window is matched to `Chorus_detection_history.csv` on file name and start time, so `Start (s)` must equal `detection_start_seconds` exactly, and the window length must be the same.
 
 | Column | Content |
 |---|---|
@@ -139,11 +124,11 @@ Files go in `Inputs/1_Input_from_chorus/Unlabelled_scores/`:
 
 Other columns are ignored.
 
-If Chorus adds an export of all window scores, the easiest form for this repository would be the same columns as `Chorus_detection_history.csv`, with `review_status` = `unreviewed`. Only `read_scores()` in `Call_density/01_SDM.py` would need to change, and `site`/`project` would no longer be needed.
+If Chorus adds an export of all window scores, the easiest form for this repository would be the same columns as `Chorus_detection_history.csv`, with `review_status` = `unreviewed`. Only `read_scores()` in `Call_density/01_SDM.py` would need to change.
 
 ## Inputs/2_Other_inputs/Raster_covariates
 
-Environmental covariates, shared by Occurrence, Integrated/Joint, Integrated/Two_stage and Extras/Occurrence_models, so every model uses the same variables (as Section 3.3 of the scope asks). Every `.tif` in this folder is used as one covariate.
+Environmental covariates, shared by Occurrence, Integrated/Joint, Integrated/Two_stage and Extras/Occurrence_models. Every `.tif` in this folder is used as one covariate.
 
 - Single-band GeoTIFF, one per covariate
 - File name without `.tif` = covariate name (must start with a letter; letters, digits, `.` and `_` only)
